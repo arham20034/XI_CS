@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <link rel="icon" type="image/png" href="https://portal.stbb.edu.pk/ebooks/stbb-logo.png">
+    <link rel="apple-touch-icon" href="https://portal.stbb.edu.pk/ebooks/stbb-logo.png">
+    <meta name="theme-color" content="#0d9488">
+    <meta name="description" content="Sindh Textbook Board (STBB) Official eBooks Portal. Read and download textbooks for Class ECCE to Class XII in Sindhi, Urdu, and English.">
+    <title>Home - STBB eBooks</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="https://portal.stbb.edu.pk/ebooks/manifest.json">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Playfair+Display:wght@700;800;900&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- CSS -->
+    <link rel="stylesheet" href="https://portal.stbb.edu.pk/ebooks/assets/css/style.css?v=2026.4">
+    
+    <!-- PDF.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">
+</head>
+<body>
+
+<header class="navbar-wrapper">
+    <nav class="navbar" role="navigation" aria-label="Main Navigation">
+        <div class="nav-inner">
+            <!-- Brand Logo & Title -->
+            <a href="https://portal.stbb.edu.pk/ebooks/index.php" class="nav-brand" title="Sindh Textbook Board eBooks Home">
+                <img src="https://portal.stbb.edu.pk/ebooks/stbb-logo.png" alt="STBB Official Emblem" class="brand-logo">
+                <div class="brand-text-wrap">
+                    <span class="brand-title">STBB <span class="brand-title-accent">eBooks Portal</span></span>
+                </div>
+            </a>
+
+            <!-- Desktop Quick Nav Links -->
+            <div class="nav-desktop-links">
+                <a href="https://portal.stbb.edu.pk/ebooks/index.php" class="nav-link active">Home</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/index.php#classes" class="nav-link">Classes</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/archive.php" class="nav-link ">Archived Textbooks</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/about.php" class="nav-link ">About</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/contact.php" class="nav-link ">Feedback</a>
+            </div>
+
+            <!-- Actions: Search & My Books -->
+            <div class="nav-actions">
+                <form class="nav-search" action="https://portal.stbb.edu.pk/ebooks/search.php" method="GET" role="search">
+                    <span class="search-icon-left" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                    </span>
+                    <input type="text" name="q" placeholder="Search textbooks, classes‚Ä¶" value="" aria-label="Search textbooks">
+                    <button type="submit" class="search-submit-btn" title="Search textbooks" aria-label="Submit search">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </button>
+                </form>
+
+                <button class="nav-btn-saved" onclick="showSavedBooksModal()" title="View saved & recently read books" type="button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="1" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    <span class="hide-mobile">My Books</span>
+                    <span class="nav-saved-badge" id="navSavedBadge" style="display:none;">0</span>
+                </button>
+            </div>
+
+            <!-- Mobile Hamburger Toggle -->
+            <button class="hamburger" id="hamburger" aria-label="Toggle navigation menu" type="button">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <!-- Mobile Drawer Menu -->
+        <div class="mobile-menu" id="mobileMenu">
+            <form class="mobile-search" action="https://portal.stbb.edu.pk/ebooks/search.php" method="GET" role="search">
+                <input type="text" name="q" placeholder="Search textbooks‚Ä¶" value="" aria-label="Mobile Search">
+                <button type="submit">Search</button>
+            </form>
+            <a href="https://portal.stbb.edu.pk/ebooks/index.php" class="active-mobile">üè† Home</a>
+            <a href="https://portal.stbb.edu.pk/ebooks/index.php#classes">üìö Browse by Class (ECCE - XII)</a>
+            <a href="https://portal.stbb.edu.pk/ebooks/archive.php" class="">üèõÔ∏è Archived Textbooks</a>
+            <div class="mobile-menu-mediums">
+                <span class="mobile-mediums-label">Filter Medium:</span>
+                <div class="mobile-mediums-pills">
+                    <a href="https://portal.stbb.edu.pk/ebooks/index.php?medium=Sindhi" class="btn-pill-sm">ÿ≥ŸÜ⁄åŸä (Sindhi)</a>
+                    <a href="https://portal.stbb.edu.pk/ebooks/index.php?medium=Urdu" class="btn-pill-sm">ÿßÿ±ÿØŸà (Urdu)</a>
+                    <a href="https://portal.stbb.edu.pk/ebooks/index.php?medium=English" class="btn-pill-sm">English</a>
+                </div>
+            </div>
+            <a href="#" onclick="showSavedBooksModal(); return false;">‚≠ê My Saved Books</a>
+            <a href="https://portal.stbb.edu.pk/ebooks/about.php" class="">‚ÑπÔ∏è About STBB</a>
+            <a href="https://portal.stbb.edu.pk/ebooks/contact.php" class="">‚úâÔ∏è Contact & Feedback</a>
+        </div>
+    </nav>
+</header>
+
+<!-- Modal for Saved & Recently Read Books -->
+<div id="savedBooksModal" class="modal-overlay" style="display:none;" onclick="if(event.target===this) closeSavedBooksModal()">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3>‚≠ê My Books & Reading History</h3>
+            <button onclick="closeSavedBooksModal()" class="modal-close-btn">&times;</button>
+        </div>
+        <div class="modal-body" id="savedBooksContainer">
+            <p style="color:var(--text-3);text-align:center;padding:20px;">Loading your saved books‚Ä¶</p>
+        </div>
+    </div>
+</div>
+
+<!-- HERO BANNER (Compact, Space-Efficient & Height-Adjustable) -->
+<section class="hero">
+    <div class="hero-inner">
+        <div class="hero-info">
+            <div class="hero-badge">
+                <span class="hero-badge-dot"></span>
+                <span>Free Digital Library</span>
+            </div>
+            <h1 class="hero-title">Sindh Textbook Board <span>eBooks Portal</span></h1>
+            <p class="hero-subtitle">Official curriculum textbooks for ECCE to Class XII in Sindhi, Urdu &amp; English medium.</p>
+        </div>
+        <div class="hero-stats-card">
+            <div class="hero-stat-item">
+                <span class="stat-num">196+</span>
+                <span class="stat-label">Textbooks</span>
+            </div>
+            <div class="hero-stat-divider"></div>
+            <div class="hero-stat-item">
+                <span class="stat-num">13</span>
+                <span class="stat-label">Classes</span>
+            </div>
+            <div class="hero-stat-divider"></div>
+            <div class="hero-stat-item">
+                <span class="stat-num">3</span>
+                <span class="stat-label">Mediums</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CLASSES -->
+<div class="section" id="classes">
+    <!-- Medium Filter -->
+    <div class="medium-filter">
+        <a href="https://portal.stbb.edu.pk/ebooks/index.php" class="filter-btn active">All Mediums</a>
+        <a href="?medium=Sindhi"  class="filter-btn ">üü° Sindhi</a>
+        <a href="?medium=Urdu"    class="filter-btn ">üü¢ Urdu</a>
+        <a href="?medium=English" class="filter-btn ">üîµ English</a>
+    </div>
+
+    <div class="section-header">
+        <h2 class="section-title">Browse by Class</h2>
+    </div>
+
+    <div class="class-grid">
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=17" class="class-card">
+            <div class="class-icon">üìñ</div>
+            <div class="class-name">Class ECCE / KACHI</div>
+            <div class="class-count">2 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=1" class="class-card">
+            <div class="class-icon">üìò</div>
+            <div class="class-name">Class I</div>
+            <div class="class-count">9 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=3" class="class-card">
+            <div class="class-icon">üìó</div>
+            <div class="class-name">Class II</div>
+            <div class="class-count">9 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=4" class="class-card">
+            <div class="class-icon">üìô</div>
+            <div class="class-name">Class III</div>
+            <div class="class-count">15 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=5" class="class-card">
+            <div class="class-icon">üìì</div>
+            <div class="class-name">Class IV</div>
+            <div class="class-count">17 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=6" class="class-card">
+            <div class="class-icon">üìï</div>
+            <div class="class-name">Class V</div>
+            <div class="class-count">17 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=7" class="class-card">
+            <div class="class-icon">üìí</div>
+            <div class="class-name">Class VI</div>
+            <div class="class-count">26 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=8" class="class-card">
+            <div class="class-icon">üìö</div>
+            <div class="class-name">Class VII</div>
+            <div class="class-count">23 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=9" class="class-card">
+            <div class="class-icon">üéí</div>
+            <div class="class-name">Class VIII</div>
+            <div class="class-count">20 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=10" class="class-card">
+            <div class="class-icon">üè´</div>
+            <div class="class-name">Class IX</div>
+            <div class="class-count">23 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=11" class="class-card">
+            <div class="class-icon">üéì</div>
+            <div class="class-name">Class X</div>
+            <div class="class-count">16 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=14" class="class-card">
+            <div class="class-icon">üî¨</div>
+            <div class="class-name">Class XI</div>
+            <div class="class-count">9 books</div>
+        </a>
+                <a href="https://portal.stbb.edu.pk/ebooks/class.php?id=15" class="class-card">
+            <div class="class-icon">üéØ</div>
+            <div class="class-name">Class XII</div>
+            <div class="class-count">8 books</div>
+        </a>
+            </div>
+</div>
+
+<!-- FEATURED BOOKS -->
+<div class="section" style="padding-top:0">
+    <div class="section-header">
+        <h2 class="section-title">‚≠ê Featured Books</h2>
+    </div>
+    <div class="book-grid">
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=324" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_6aaa574eb6000.png?v=1789555605"
+             alt="Computer Science XI"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">English</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Science XI</div>
+        <div class="book-pub">
+            XI        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=319" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_69b29184a9990.png?v=1773313946"
+             alt="Computer Ji Taleem"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Ji Taleem</div>
+        <div class="book-pub">
+            VII        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=289" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/279266181.png?v=1747332863"
+             alt="Computer Ji Taleem - VI"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Ji Taleem - VI</div>
+        <div class="book-pub">
+            VI        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=280" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/1920280603.jpg?v=1747180403"
+             alt="Riazi II Sindhi"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Riazi II Sindhi</div>
+        <div class="book-pub">
+            II        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=278" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/831334145.png?v=1717596842"
+             alt="Riazi Sindh IV"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Riazi Sindh IV</div>
+        <div class="book-pub">
+            IV        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=270" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/1828442850.png?v=1717092225"
+             alt="Riazi Sindhi VI"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Riazi Sindhi VI</div>
+        <div class="book-pub">
+            VI        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=268" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/1429061587.jpeg?v=1715693801"
+             alt="Riazi V"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Riazi V</div>
+        <div class="book-pub">
+            V        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=261" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/1039470295.png?v=1697121012"
+             alt="Islamiyat VII"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">English</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Islamiyat VII</div>
+        <div class="book-pub">
+            VII        </div>
+    </div>
+</a>
+            </div>
+</div>
+
+<!-- RECENT BOOKS -->
+<div class="section" style="padding-top:0">
+    <div class="section-header">
+        <h2 class="section-title">‚ú® Recently Added</h2>
+    </div>
+        <div class="book-grid">
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=327" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_6b0fe58f924df.png?v=1796207525"
+             alt="Comprehensive English Book XII"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">English</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Comprehensive English Book XII</div>
+        <div class="book-pub">
+            XII        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=326" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_6b0d47e1ac3e6.png?v=1796036087"
+             alt="Computer Science XII"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">English</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Science XII</div>
+        <div class="book-pub">
+            XII        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=324" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_6aaa574eb6000.png?v=1789555605"
+             alt="Computer Science XI"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">English</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Science XI</div>
+        <div class="book-pub">
+            XI        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=323" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_69c4eb8998814.png?v=1775649482"
+             alt="Salees Urdu"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Salees Urdu</div>
+        <div class="book-pub">
+            XI        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=322" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_69b3d47ecc2e9.png?v=1773396628"
+             alt="Computer Education"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">English</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Education</div>
+        <div class="book-pub">
+            VIII        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=320" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_69b2953097493.png?v=1773314886"
+             alt="Computer Ki Taleem"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Urdu</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Ki Taleem</div>
+        <div class="book-pub">
+            VII        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=319" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_69b29184a9990.png?v=1773313946"
+             alt="Computer Ji Taleem"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Computer Ji Taleem</div>
+        <div class="book-pub">
+            VII        </div>
+    </div>
+</a>
+                <a href="https://portal.stbb.edu.pk/ebooks/book.php?id=318" class="book-card">
+    <div class="book-cover-wrap">
+                <img src="https://portal.stbb.edu.pk/ebooks/uploads/books_images/cover_69b1139fbff3a.jpg?v=1773216831"
+             alt="Sindhi Reader"
+             class="book-img"
+             loading="lazy">
+                <div class="book-cover-placeholder" style="display:none">
+            üìñ
+        </div>
+        <span class="book-medium-badge">Sindhi</span>
+    </div>
+    <div class="book-info">
+        <div class="book-title">Sindhi Reader</div>
+        <div class="book-pub">
+            VI        </div>
+    </div>
+</a>
+            </div>
+    </div>
+
+<footer class="site-footer">
+
+    <div class="footer-copy">
+        &copy; 2026 STBB eBooks. All rights reserved.</br>
+        Developed & Managed by <a>Muhammad Faheem Mughal (IT Section STBB)</a>
+    </div>
+
+</footer>
+
+<script src="https://portal.stbb.edu.pk/ebooks/assets/js/app.js?v=2026.5"></script>
+</body>
+</html>
+

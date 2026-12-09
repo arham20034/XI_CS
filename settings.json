@@ -1,0 +1,12 @@
+{
+  "theme_mode": "dark",
+  "accent_color": "emerald",
+  "auto_check_on_startup": true,
+  "daily_scrape_enabled": true,
+  "daily_scrape_interval_hours": 24,
+  "show_old_book_items": false,
+  "book_pdf_path": "/home/arham/Desktop/XI/Computer 11th Complete_compressed.pdf",
+  "tesseract_cmd": "",
+  "server_port": 8000,
+  "font_scale": 1.0
+}

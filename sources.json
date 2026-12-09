@@ -1,0 +1,52 @@
+{
+  "_instructions": "You can edit this file in Notepad to add more websites later. Set 'enabled' to true to check a website, or false to turn it off. Keep 'request_delay_seconds' at least 1.5 to be polite to the website server.",
+  "request_delay_seconds": 2.0,
+  "timeout_seconds": 20,
+  "user_agent": "XI-CS-TeacherOrganiser/1.0 (Educational Classroom Tool for Class XI Computer Science)",
+  "sources": [
+    {
+      "id": "biek_official",
+      "name": "Board of Intermediate Education Karachi (BIEK)",
+      "base_url": "https://www.biek.edu.pk",
+      "enabled": true,
+      "pages": [
+        {
+          "url": "https://www.biek.edu.pk/default.asp",
+          "category": "Model Papers & Home"
+        },
+        {
+          "url": "https://www.biek.edu.pk/Datesheet.asp",
+          "category": "Date Sheet"
+        },
+        {
+          "url": "https://www.biek.edu.pk/notifications.asp",
+          "category": "Notices & Circulars"
+        },
+        {
+          "url": "https://www.biek.edu.pk/press_release.asp",
+          "category": "Press Release"
+        },
+        {
+          "url": "https://www.biek.edu.pk/mcq.asp",
+          "category": "MCQs"
+        },
+        {
+          "url": "https://www.biek.edu.pk/PapersScheme-2023.asp",
+          "category": "Syllabus & Scheme"
+        }
+      ]
+    },
+    {
+      "id": "custom_example_disabled",
+      "name": "Example Extra Source (Disabled by default)",
+      "base_url": "https://ebooks.stbb.edu.pk",
+      "enabled": false,
+      "pages": [
+        {
+          "url": "https://ebooks.stbb.edu.pk/",
+          "category": "Syllabus & Books"
+        }
+      ]
+    }
+  ]
+}

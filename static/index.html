@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class XI CS Organiser — New Sindh Curriculum</title>
+  <link rel="stylesheet" href="/static/style.css?v=17" />
+</head>
+<body>
+  <!-- Dedicated Login Screen (White & Light Blue) -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-hero">
+        <div class="login-shield" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="54" height="54" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="6" y="8" width="52" height="48" rx="14" fill="#EFF6FF" stroke="#38BDF8" stroke-width="2.5"/>
+            <path d="M32 16L46 22V32C46 41 39.5 47.5 32 50C24.5 47.5 18 41 18 32V22L32 16Z" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.4"/>
+            <path d="M26 32L30 36L38 28" stroke="#0284C7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2>Class XI CS Organiser</h2>
+        <p class="muted">Sindh Textbook Board (New Curriculum)</p>
+      </div>
+
+      <form id="login-form" class="login-form">
+        <div id="login-step-credentials">
+          <label>Username
+            <span class="login-username-field">
+              <input type="password" id="login-username" autocomplete="username" placeholder="Enter username" required />
+              <button type="button" class="login-visibility-toggle" id="btn-toggle-username" aria-label="Show username" aria-pressed="false">Show</button>
+            </span>
+          </label>
+          <label style="margin-top:10px;">Password
+            <input type="password" id="login-password" autocomplete="current-password" placeholder="Enter password" required />
+          </label>
+          <button type="submit" class="btn btn-primary full-width" id="btn-login-submit" style="margin-top:14px;">Sign In</button>
+        </div>
+
+        <div id="login-step-mfa" class="hidden">
+          <div class="mfa-prompt-box">
+            <strong>Two-Factor Authenticator Verification</strong>
+            <p class="muted" style="margin-top:4px;">Enter the 6-digit code from your Authenticator app for <strong id="login-mfa-user">admin</strong>.</p>
+          </div>
+          <label style="margin-top:10px;">6-Digit MFA Code
+            <input type="text" id="login-mfa-code" inputmode="numeric" maxlength="6" placeholder="000000" />
+          </label>
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" class="btn" id="btn-login-mfa-back">Back</button>
+            <button type="button" class="btn btn-primary full-width" id="btn-login-mfa-submit">Verify &amp; Sign In</button>
+          </div>
+        </div>
+
+        <div id="login-error" class="login-error hidden"></div>
+      </form>
+      <div class="login-credit">Prepared by Sir Muhammad Arham<br /><span>(Sir Wajid Group Coaching)</span></div>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <button class="btn menu-toggle" id="btn-menu-toggle" type="button" aria-label="Close menu" aria-expanded="true" aria-controls="sidebar-menu">☰</button>
+      <div class="brand">
+        <div class="brand-graphic" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="52" height="52" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="6" width="56" height="52" rx="14" fill="#EFF6FF" stroke="#38BDF8" stroke-width="2.5"/>
+            <rect x="13" y="16" width="38" height="25" rx="4" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+            <path d="M9 44H55L52 49H12L9 44Z" fill="#0284C7"/>
+            <path d="M23 24L18 28.5L23 33" stroke="#0284C7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M41 24L46 28.5L41 33" stroke="#0284C7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M34 22L30 35" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="52" cy="13" r="4" fill="#0284C7"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Class XI Computer Science Organiser</h1>
+          <div class="sub-line" id="daily-status-line">Sindh Textbook Board (New Book)</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn btn-primary admin-only" id="btn-check-now">Check BIEK Now</button>
+        <button class="btn admin-only" id="btn-load-book">Load Book / TOC</button>
+        <button class="btn admin-only" id="btn-sources">Sources</button>
+        <span class="pill pill-accent" id="auth-user-badge">User</span>
+        <button class="btn btn-sm" id="btn-logout" type="button">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- Progress / Status Banner -->
+    <div id="global-progress" class="progress-banner hidden">
+      <div class="progress-text" id="global-progress-text">Working...</div>
+      <div class="progress-track"><div class="progress-fill" id="global-progress-fill"></div></div>
+    </div>
+
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar" id="sidebar-menu">
+        <div class="sb-section">MENU</div>
+        <button class="sb-btn admin-only" data-view="biek" id="nav-biek">
+          <span>Latest from BIEK</span>
+          <span class="pill pill-danger hidden" id="badge-biek-new">0</span>
+        </button>
+        <button class="sb-btn" data-view="announcements" id="nav-announcements">
+          <span>Announcements</span>
+          <span class="pill pill-accent hidden" id="badge-announcements">0</span>
+        </button>
+        <button class="sb-btn" data-view="practice" id="nav-practice">
+          <span>Practise Questions</span>
+          <span class="pill pill-accent">Theory &amp; Code</span>
+        </button>
+        <button class="sb-btn" data-view="test" id="nav-test">
+          <span>Make a Test</span>
+          <span class="pill">2027 Format</span>
+        </button>
+        <button class="sb-btn admin-only" data-view="admin" id="nav-admin">
+          <span>Admin Settings</span>
+          <span class="pill">MFA &amp; Access</span>
+        </button>
+
+        <div id="sidebar-chapters-section">
+          <div class="sb-section">CHAPTER EXERCISES</div>
+          <div id="sidebar-chapters" class="sb-chapters"></div>
+        </div>
+
+      </aside>
+
+      <!-- Main Area -->
+      <main class="main-area">
+        <!-- View 0: Student Announcements (Published from BIEK by Admin) -->
+        <section id="view-announcements" class="view hidden">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <h2>Announcements — Official BIEK Notices</h2>
+              <p class="muted">Important updates, circulars, and date sheets selected by Admin from Latest from BIEK.</p>
+            </div>
+          </div>
+          <div id="announcements-list" class="cards-stack"></div>
+        </section>
+
+        <!-- View 1: Practise Questions (Chapters -> Topics -> Theory & Coding) -->
+        <section id="view-practice" class="view hidden">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <h2>Practise Questions — Chapters &amp; Topics</h2>
+              <p class="muted">Includes Chapter Exercises, BIEK 2027 Model Paper, Book Theory &amp; Coding Qs (MCQs, Short, Long) + Upload PDF extraction.</p>
+            </div>
+            <div class="hero-actions">
+              <svg viewBox="0 0 110 72" width="96" height="62" fill="none" aria-hidden="true">
+                <rect x="8" y="10" width="44" height="52" rx="8" fill="#FFFFFF" stroke="#38BDF8" stroke-width="2"/>
+                <line x1="17" y1="24" x2="43" y2="24" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="17" y1="34" x2="43" y2="34" stroke="#7DD3FC" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="17" y1="44" x2="36" y2="44" stroke="#BAE6FD" stroke-width="2.5" stroke-linecap="round"/>
+                <rect x="58" y="16" width="44" height="40" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+                <path d="M72 30L66 36L72 42M88 30L94 36L88 42M82 28L78 44" stroke="#0369A1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <input type="file" id="prac-pdf-input" accept=".pdf" class="hidden" />
+              <button class="btn" id="btn-upload-practice-pdf">Load PDF</button>
+              <button class="btn" id="btn-practice-imports" aria-expanded="false">Imported PDFs</button>
+              <button class="btn btn-primary" id="btn-add-practice">+ Add Question</button>
+            </div>
+          </div>
+
+          <div id="practice-imports-panel" class="card practice-imports-panel hidden">
+            <div class="row-between"><strong>Imported Practice PDFs</strong><button class="btn btn-sm" id="btn-refresh-practice-imports">Refresh</button></div>
+            <div id="practice-imports-list" class="cards-stack"></div>
+          </div>
+
+          <div id="prac-upload-result" class="card hidden"></div>
+
+          <div class="practice-layout">
+            <div class="card practice-tree" id="practice-tree"></div>
+            <div class="practice-content">
+              <div class="card filter-bar">
+                <div class="practice-heading-row">
+                  <button class="btn menu-toggle practice-tree-toggle" id="btn-practice-tree-toggle" type="button" aria-label="Close chapters and topics" aria-expanded="true" aria-controls="practice-tree">☰</button>
+                  <strong id="practice-selected-heading">All Chapters &amp; Topics</strong>
+                  <button class="btn btn-sm hidden" id="btn-clear-practice-source" type="button">Clear source filter</button>
+                  <button class="btn btn-sm btn-danger-soft hidden" id="btn-delete-practice-source" type="button">Delete all questions from this source</button>
+                </div>
+                <div class="filter-controls">
+                  <select id="prac-cat-filter">
+                    <option value="all">Theory + Coding</option>
+                    <option value="Theory">Theory Only</option>
+                    <option value="Coding">Coding Only</option>
+                  </select>
+                  <select id="prac-type-filter">
+                    <option value="all">All Types</option>
+                    <option value="MCQ">MCQ</option>
+                    <option value="Short">Short</option>
+                    <option value="Long">Long</option>
+                  </select>
+                  <input type="text" id="prac-search" placeholder="Search questions..." />
+                </div>
+              </div>
+              <div id="practice-questions-list" class="cards-stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 2: Latest from BIEK (2027+ & New Book Only) -->
+        <section id="view-biek" class="view hidden">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <h2>Latest from BIEK (Official New Book 2027+)</h2>
+              <p class="muted" id="biek-schedule-summary">2026 &amp; Old Book material removed automatically. Daily check active.</p>
+            </div>
+            <div class="hero-actions">
+              <label class="toggle-chip">
+                <input type="checkbox" id="chk-daily-scrape" checked />
+                <span>Daily Auto-Scrape (24h)</span>
+              </label>
+              <button class="btn" id="btn-mark-all-seen">Mark All Seen</button>
+            </div>
+          </div>
+
+          <div class="card filter-bar">
+            <select id="biek-edition-filter">
+              <option value="new_unsure">New Book (2027+) &amp; Relevant</option>
+              <option value="new_only">New Book Label Only</option>
+              <option value="unseen">Unseen (NEW Badge Only)</option>
+            </select>
+            <select id="biek-cat-filter">
+              <option value="All">All Categories</option>
+              <option value="Model Paper">Model Paper</option>
+              <option value="Syllabus &amp; Scheme">Syllabus &amp; Scheme</option>
+              <option value="Date Sheet">Date Sheet</option>
+              <option value="Notice &amp; Circular">Notice &amp; Circular</option>
+              <option value="MCQs">MCQs</option>
+            </select>
+            <input type="text" id="biek-search" placeholder="Search BIEK updates..." />
+          </div>
+
+          <div id="biek-items-list" class="cards-stack"></div>
+
+          <div class="card" style="margin-top: 18px;">
+            <h3>Daily Scraper History</h3>
+            <div id="scrape-logs-list" class="logs-list"></div>
+          </div>
+        </section>
+
+        <!-- View 3: Chapter Page (Exercise Questions & Solutions Only) -->
+        <section id="view-chapter" class="view hidden">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <h2 id="ch-heading">Chapter Exercise &amp; Solutions</h2>
+              <p class="muted" id="ch-meta"></p>
+            </div>
+            <div class="hero-actions">
+              <button class="btn" id="btn-ch-bookmark">☆ Bookmark</button>
+              <button class="btn" id="btn-ch-toggle-sols">Hide / Show All Solutions</button>
+              <button class="btn" id="btn-ch-export-docx">Export Word</button>
+              <button class="btn btn-primary" id="btn-ch-export-pdf">Export PDF</button>
+            </div>
+          </div>
+
+          <div id="ch-download-bar" class="download-ready-box hidden"></div>
+          <div id="ch-exercises-list" class="cards-stack"></div>
+        </section>
+
+        <!-- View 4: Make a Test (Chapters & Topics -> BIEK 2027 Format) -->
+        <section id="view-test" class="view hidden">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <h2>Make a Test — Paper Generator</h2>
+              <p class="muted">Select chapters &amp; topics below. Max. Marks: 60 (Sec B &amp; C) + 15 (Sec A) = 75 Marks: Section A (15 MCQs = 15 Marks), Section B (10 Short Qs with OR on i–v = 30 Marks), Section C (Q3–Q7 Detailed with OR on Q3, answer any 3 = 30 Marks) + Answer Key.</p>
+            </div>
+            <svg viewBox="0 0 96 68" width="88" height="60" fill="none" aria-hidden="true">
+              <rect x="14" y="6" width="54" height="56" rx="8" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
+              <path d="M26 20H56M26 30H56M26 40H46" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="68" cy="48" r="14" fill="#E0F2FE" stroke="#0369A1" stroke-width="2"/>
+              <path d="M62 48L66.5 52.5L75 43.5" stroke="#0369A1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="test-layout">
+            <div class="card test-config">
+              <label>School / College Name
+                <input type="text" id="test-institute" value="SIR WAJID GROUP COACHING" />
+              </label>
+              <label>Paper Title
+                <input type="text" id="test-title" value="COMPUTER SCIENCE PAPER – I" />
+              </label>
+              <label>Teacher Name
+                <input type="text" id="test-teacher" value="Sir Muhammad Arham" />
+              </label>
+
+              <div class="sub-box">
+                <div class="row-between">
+                  <div class="practice-heading-row">
+                    <button class="btn menu-toggle test-tree-toggle" id="btn-test-topics-toggle" type="button" aria-label="Close chapters and topics" aria-expanded="true" aria-controls="test-topics-tree">☰</button>
+                    <strong>Select Chapters &amp; Topics</strong>
+                  </div>
+                  <div class="btn-row">
+                    <button class="btn btn-sm" id="btn-test-all">Select All</button>
+                    <button class="btn btn-sm" id="btn-test-none">Clear</button>
+                  </div>
+                </div>
+                <div id="test-topics-tree" class="checks-list"></div>
+              </div>
+
+              <label class="toggle-chip">
+                <input type="checkbox" id="test-shuffle" checked />
+                <span>Shuffle selected questions</span>
+              </label>
+
+              <button class="btn btn-primary full-width" id="btn-generate-test">Generate Paper</button>
+              <div class="btn-row">
+                <button class="btn full-width" id="btn-test-docx">Export Word (.docx)</button>
+                <button class="btn full-width" id="btn-test-pdf">Export Questions PDF (.pdf)</button>
+              </div>
+              <div id="test-download-bar" class="download-ready-box hidden"></div>
+            </div>
+
+            <div class="card test-preview">
+              <div class="tabs-bar">
+                <button class="tab-btn active" data-testtab="paper">Question Paper (75 Marks)</button>
+                <button class="tab-btn" data-testtab="key">Answer Key &amp; Solutions</button>
+              </div>
+              <div id="preview-paper" class="preview-html">
+                <p class="muted">Select chapters and topics on the left, then click <strong>Generate Paper</strong>.</p>
+              </div>
+              <div id="preview-key" class="preview-html hidden">
+                <p class="muted">The complete Answer Key will appear here.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View 5: Admin Settings (Student Visibility + Authenticator MFA + Password Change) -->
+        <section id="view-admin" class="view hidden">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <h2>Admin Control Center — Student Visibility &amp; Authenticator (MFA)</h2>
+              <p class="muted">Configure which tabs and inside-tab features students can see, set up TOTP Authenticator MFA, and manage hashed passwords.</p>
+            </div>
+          </div>
+
+          <div class="tabs-bar" style="margin-bottom:14px;">
+            <button class="tab-btn active" data-admintab="visibility">Student Visibility Controls</button>
+            <button class="tab-btn" data-admintab="security">Authenticator (MFA) &amp; Password</button>
+          </div>
+
+          <!-- Sub-panel A: Student Visibility (Tabs & Granular Features) -->
+          <div id="admin-panel-visibility" class="admin-panel">
+            <div class="admin-vis-layout">
+              <div class="card">
+                <strong style="display:block;margin-bottom:8px;">Tabs Visible to Students</strong>
+                <p class="muted" style="font-size:13px;margin-bottom:10px;">Click any tab below to view &amp; toggle the features inside it.</p>
+                <div id="visibility-tabs-list" class="cards-stack"></div>
+              </div>
+              <div class="card" id="visibility-tab-detail">
+                <p class="muted">Select a tab on the left to manage its visibility and features.</p>
+              </div>
+            </div>
+            <div class="row-between card" style="margin-top:12px;">
+              <div class="muted" id="visibility-status-msg">Student permissions synced automatically with backend RBAC. Upload PDF is disabled by default for students.</div>
+              <button class="btn btn-primary" id="btn-save-visibility" type="button">Save Student Visibility</button>
+            </div>
+          </div>
+
+          <!-- Sub-panel B: Authenticator App Setup & MFA-Gated Password Change -->
+          <div id="admin-panel-security" class="admin-panel hidden">
+            <div class="grid-2">
+              <!-- Card 1: TOTP Authenticator -->
+              <div class="card">
+                <div class="row-between" style="margin-bottom:8px;">
+                  <h3>1. Authenticator App Setup (MFA)</h3>
+                  <span class="pill" id="mfa-status-badge">Checking...</span>
+                </div>
+                <p class="muted" style="margin-bottom:12px;">Link Google Authenticator, Microsoft Authenticator, or Authy to protect Admin login and password changes.</p>
+
+                <button class="btn btn-primary" id="btn-mfa-setup" type="button">Generate / Reset Authenticator QR</button>
+
+                <div id="mfa-setup-box" class="sub-box hidden" style="margin-top:12px;">
+                  <div class="mfa-qr-wrap">
+                    <div id="mfa-qr-container" class="mfa-qr-box"></div>
+                    <div>
+                      <div style="font-weight:700;margin-bottom:4px;">Manual Setup Key (Base32):</div>
+                      <code id="mfa-manual-secret" class="mfa-secret-code"></code>
+                      <p class="muted" style="font-size:12.5px;margin-top:6px;">Scan the QR code in your Authenticator app, then enter the generated 6-digit code below to activate MFA.</p>
+                    </div>
+                  </div>
+                  <div class="btn-row" style="margin-top:10px;">
+                    <input type="text" id="mfa-enable-code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit Authenticator code" />
+                    <button class="btn btn-primary" id="btn-mfa-enable" type="button">Verify &amp; Enable MFA</button>
+                  </div>
+                </div>
+
+                <div id="mfa-disable-box" class="sub-box hidden" style="margin-top:12px;">
+                  <strong>Disable MFA (Requires Current Password + MFA Code)</strong>
+                  <div class="btn-row" style="margin-top:8px;">
+                    <input type="password" id="mfa-disable-pw" placeholder="Current password" />
+                    <input type="text" id="mfa-disable-code" inputmode="numeric" maxlength="6" placeholder="6-digit MFA code" />
+                    <button class="btn btn-danger-soft" id="btn-mfa-disable" type="button">Disable MFA</button>
+                  </div>
+                </div>
+                <div id="mfa-msg" class="muted" style="margin-top:8px;"></div>
+              </div>
+
+              <!-- Card 2: Change Password (MFA Required First!) -->
+              <div class="card">
+                <h3>2. Change Admin Password</h3>
+                <p class="muted" style="margin-bottom:10px;">For security, changing the Admin password requires verifying your Authenticator MFA code first. Passwords are stored strictly as salted PBKDF2 hashes.</p>
+
+                <div id="cpw-need-mfa-warning" class="sub-box" style="background:#eff6ff;border-color:#93c5fd;">
+                  <strong>Authenticator MFA Required First</strong>
+                  <p class="muted" style="margin-top:4px;" id="cpw-gate-text">Set up and enable Authenticator (MFA) on the left card before updating the Admin password.</p>
+                </div>
+
+                <div id="cpw-step-verify" class="sub-box hidden" style="margin-top:10px;">
+                  <strong>Step 1 — Verify MFA First</strong>
+                  <div class="btn-row" style="margin-top:8px;">
+                    <input type="text" id="cpw-mfa-code" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit MFA code" />
+                    <button class="btn btn-primary" id="btn-verify-mfa-step" type="button">Verify MFA First</button>
+                  </div>
+                </div>
+
+                <div id="cpw-step-form" class="sub-box hidden" style="margin-top:10px;">
+                  <div class="pill pill-accent" id="cpw-mfa-ok-pill" style="margin-bottom:8px;">MFA Verified</div>
+                  <label>Current Admin Password
+                    <input type="password" id="cpw-current" placeholder="Current password" />
+                  </label>
+                  <label style="margin-top:8px;">New Admin Password
+                    <input type="password" id="cpw-new" placeholder="New password (min 4 chars)" />
+                  </label>
+                  <label style="margin-top:8px;">Confirm New Password
+                    <input type="password" id="cpw-confirm" placeholder="Repeat new password" />
+                  </label>
+                  <button class="btn btn-primary full-width" id="btn-change-password" type="button" style="margin-top:10px;">Update Admin Password</button>
+                </div>
+                <div id="cpw-msg" class="muted" style="margin-top:8px;"></div>
+
+                <hr style="margin:14px 0;" />
+                <h4>3. Student Account Password</h4>
+                <p class="muted" style="font-size:13px;margin-bottom:8px;">Default Student login is <code>student / student</code>. Admin can update it here (stored hashed).</p>
+                <div class="btn-row">
+                  <input type="password" id="stu-new-pw" placeholder="New student password" />
+                  <input type="text" id="stu-mfa-code" inputmode="numeric" maxlength="6" placeholder="MFA code (if enabled)" style="max-width:170px;" />
+                  <button class="btn" id="btn-reset-student-pw" type="button">Update Student Password</button>
+                </div>
+                <div id="stu-pw-msg" class="muted" style="margin-top:6px;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <footer class="app-footer">Made by <strong>Sir Arham</strong> <span>(Sir Wajid Group Coaching)</span></footer>
+  </div>
+
+  <!-- Modal: Load Book / TOC -->
+  <div id="modal-book" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Load Textbook PDF or Paste Table of Contents</h3>
+        <button class="btn" onclick="closeModal('modal-book')">Close</button>
+      </div>
+      <div class="sub-box">
+        <label>Detected PDF in folder (or enter full PDF path):
+          <select id="modal-pdf-select"></select>
+        </label>
+        <input type="text" id="modal-pdf-path" placeholder="Full path to book PDF..." />
+        <label class="toggle-chip">
+          <input type="checkbox" id="modal-extract-full" checked />
+          <span>Extract chapter exercises &amp; topics (uses OCR if scanned)</span>
+        </label>
+        <p class="muted" id="modal-ocr-status"></p>
+        <button class="btn btn-primary" id="btn-submit-pdf">Load Book PDF</button>
+      </div>
+      <hr />
+      <div class="sub-box">
+        <label>Or Paste Table of Contents:
+          <textarea id="modal-toc-text" rows="5" placeholder="1  Computer Systems  01 - 70&#10;2  Computational Thinking &amp; Algorithm  71 - 90"></textarea>
+        </label>
+        <button class="btn" id="btn-submit-toc">Build Chapters from Pasted TOC</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Sources -->
+  <div id="modal-sources" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Editable Sources (sources.json)</h3>
+        <button class="btn" onclick="closeModal('modal-sources')">Close</button>
+      </div>
+      <p class="muted">Only biek.edu.pk is enabled by default. Check/uncheck sources or add a new site below.</p>
+      <div id="sources-list" class="cards-stack"></div>
+      <div class="sub-box">
+        <strong>Add New Website</strong>
+        <div class="grid-2">
+          <input type="text" id="src-new-name" placeholder="Site Name" />
+          <input type="text" id="src-new-url" placeholder="https://..." />
+        </div>
+        <button class="btn" id="btn-add-source">Add Source</button>
+      </div>
+      <div class="right-align">
+        <button class="btn btn-primary" id="btn-save-sources">Save Sources</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add Custom Practice Question -->
+  <div id="modal-add-practice" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="practice-modal-title">Add Practice Question</h3>
+        <button class="btn" onclick="closeModal('modal-add-practice')">Close</button>
+      </div>
+      <div class="grid-2">
+        <label>Chapter
+          <select id="ap-chapter"></select>
+        </label>
+        <label>Topic
+          <select id="ap-topic"></select>
+        </label>
+        <label id="ap-custom-topic-field" class="hidden">Custom Topic Name
+          <input type="text" id="ap-custom-topic" placeholder="Enter a topic name" />
+        </label>
+        <label>Category
+          <select id="ap-category">
+            <option value="Theory">Theory</option>
+            <option value="Coding">Coding</option>
+          </select>
+        </label>
+        <label>Question Type
+          <select id="ap-type">
+            <option value="Short">Short</option>
+            <option value="Long">Long</option>
+            <option value="MCQ">MCQ</option>
+          </select>
+        </label>
+      </div>
+      <label>Question Text
+        <textarea id="ap-question" rows="3" placeholder="Enter question..."></textarea>
+      </label>
+      <label>Model Solution or Python Code
+        <textarea id="ap-answer" rows="5" placeholder="Enter solution or Python code..."></textarea>
+      </label>
+      <label>MCQ Options (one per line, if applicable)
+        <textarea id="ap-options" rows="3" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea>
+      </label>
+      <div class="right-align">
+        <button class="btn btn-primary" id="btn-save-practice">Save Question</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Move Practice Question to Chapter & Topic -->
+  <div id="modal-move-practice" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Move Question to Another Chapter / Topic</h3>
+        <button class="btn" onclick="closeModal('modal-move-practice')">Close</button>
+      </div>
+      <div id="mp-question-preview" class="sub-box" style="margin-bottom:10px;"></div>
+      <div class="grid-2">
+        <label>Destination Chapter
+          <select id="mp-chapter"></select>
+        </label>
+        <label>Destination Topic
+          <select id="mp-topic"></select>
+        </label>
+      </div>
+      <label id="mp-custom-topic-field" class="hidden" style="margin-top:8px;">Custom Destination Topic
+        <input type="text" id="mp-custom-topic" placeholder="Enter destination topic name" />
+      </label>
+      <div class="right-align" style="margin-top:12px;">
+        <button class="btn btn-primary" id="btn-confirm-move-practice" type="button">Move Question</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=20"></script>
+</body>
+</html>
