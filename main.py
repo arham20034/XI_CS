@@ -52,7 +52,7 @@ def main() -> int:
     settings = load_settings(paths)
     db = Database(paths.db_path)
 
-    preferred_port = int(settings.get("server_port", 8000))
+    preferred_port = int(os.environ.get("PORT", settings.get("server_port", 8000)))
     server, port, ctx = create_server(paths, db, port=preferred_port)
     url = f"http://localhost:{port}"
 

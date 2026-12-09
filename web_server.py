@@ -1344,5 +1344,5 @@ def create_server(paths: AppPaths, db: Database, port: int = 8000) -> tuple[Thre
     ctx = AppContext(paths, db, scheduler)
     ctx.initialize_local_data()
     actual_port = pick_free_port(port)
-    server = ThreadingHTTPServer(("127.0.0.1", actual_port), make_handler(ctx))
+    server = ThreadingHTTPServer(("0.0.0.0", actual_port), make_handler(ctx))
     return server, actual_port, ctx
