@@ -8,8 +8,33 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict
+
+
+def _load_local_env_file() -> None:
+    """Load optional project-root .env values without overriding shell/host settings."""
+    env_file = Path(__file__).resolve().parent / ".env"
+    if not env_file.is_file():
+        return
+    try:
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip()
+        if value.startswith(("'", '"')) and value.endswith(value[0]) and len(value) >= 2:
+            value = value[1:-1]
+        if key and key.replace("_", "").isalnum():
+            os.environ.setdefault(key, value)
+
+
+_load_local_env_file()
 
 
 def ensure_venv_site_packages() -> None:
@@ -86,15 +111,23 @@ class AppPaths:
     def __init__(self, base_dir: Path | None = None) -> None:
         self.app_dir: Path = base_dir or get_app_dir()
         self.static_dir: Path = get_app_dir() / "static"
-        self.db_path: Path = self.app_dir / "xi_cs_organiser.db"
+        self.serverless = bool(os.environ.get("VERCEL"))
+        self.cloud_only = bool(
+            self.serverless or os.environ.get("SUPABASE_DATABASE_URL") or os.environ.get("DATABASE_URL")
+        )
+        self.runtime_dir = Path(tempfile.gettempdir()) / "xi-cs-organiser" if self.cloud_only else self.app_dir
+        self.db_path: Path = self.runtime_dir / "xi_cs_organiser.db"
         self.settings_path: Path = self.app_dir / "settings.json"
         self.sources_path: Path = self.app_dir / "sources.json"
-        self.downloads_dir: Path = self.app_dir / "downloads"
-        self.exports_dir: Path = self.app_dir / "exports"
-        self.cache_dir: Path = self.app_dir / "cache"
+        self.downloads_dir: Path = self.runtime_dir / "downloads"
+        self.exports_dir: Path = self.runtime_dir / "exports"
+        self.cache_dir: Path = self.runtime_dir / "cache"
         self.ensure_layout()
 
     def ensure_layout(self) -> None:
+        # Cloud / Supabase deployments must not store persistent data locally.
+        if self.cloud_only:
+            return
         self.downloads_dir.mkdir(parents=True, exist_ok=True)
         self.exports_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -105,32 +138,46 @@ class AppPaths:
             )
 
 
-def load_settings(paths: AppPaths) -> Dict[str, Any]:
-    """Load settings.json merged with DEFAULT_SETTINGS."""
+def load_settings(paths: AppPaths, db: Any = None) -> Dict[str, Any]:
+    """Load settings from Supabase/DB app_state (or settings.json when local)."""
     settings = dict(DEFAULT_SETTINGS)
-    if paths.settings_path.exists():
+    if not getattr(paths, "cloud_only", paths.serverless) and paths.settings_path.exists():
         try:
             raw = json.loads(paths.settings_path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
                 settings.update(raw)
         except (OSError, json.JSONDecodeError):
             pass
+    if db is not None:
+        try:
+            stored = json.loads(db.get_state("runtime_settings", "") or "{}")
+            if isinstance(stored, dict):
+                settings.update(stored)
+        except (TypeError, json.JSONDecodeError):
+            pass
     return settings
 
 
-def save_settings(paths: AppPaths, settings: Dict[str, Any]) -> None:
-    """Persist settings dictionary to settings.json."""
+def save_settings(paths: AppPaths, settings: Dict[str, Any], db: Any = None) -> None:
+    """Persist settings dictionary to Supabase/DB app_state (and local file only in offline mode)."""
     merged = dict(DEFAULT_SETTINGS)
     merged.update(settings)
-    paths.settings_path.write_text(
-        json.dumps(merged, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    if db is not None:
+        db.set_state("runtime_settings", json.dumps(merged, ensure_ascii=False))
+    if not getattr(paths, "cloud_only", paths.serverless):
+        paths.settings_path.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def load_sources(paths: AppPaths) -> Dict[str, Any]:
-    """Load editable sources.json. Falls back to DEFAULT_SOURCES if invalid JSON."""
-    if paths.sources_path.exists():
+def load_sources(paths: AppPaths, db: Any = None) -> Dict[str, Any]:
+    """Load editable sources from Supabase/DB app_state (or sources.json when local)."""
+    if db is not None:
+        try:
+            stored = json.loads(db.get_state("runtime_sources", "") or "{}")
+            if isinstance(stored, dict) and "sources" in stored:
+                return stored
+        except (TypeError, json.JSONDecodeError):
+            pass
+    if not getattr(paths, "cloud_only", paths.serverless) and paths.sources_path.exists():
         try:
             raw = json.loads(paths.sources_path.read_text(encoding="utf-8"))
             if isinstance(raw, dict) and "sources" in raw:
@@ -140,9 +187,9 @@ def load_sources(paths: AppPaths) -> Dict[str, Any]:
     return dict(DEFAULT_SOURCES)
 
 
-def save_sources(paths: AppPaths, sources_data: Dict[str, Any]) -> None:
-    """Save modified sources.json back to disk."""
-    paths.sources_path.write_text(
-        json.dumps(sources_data, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+def save_sources(paths: AppPaths, sources_data: Dict[str, Any], db: Any = None) -> None:
+    """Save modified sources to Supabase/DB app_state (and local file only in offline mode)."""
+    if db is not None:
+        db.set_state("runtime_sources", json.dumps(sources_data, ensure_ascii=False))
+    if not getattr(paths, "cloud_only", paths.serverless):
+        paths.sources_path.write_text(json.dumps(sources_data, indent=2, ensure_ascii=False), encoding="utf-8")

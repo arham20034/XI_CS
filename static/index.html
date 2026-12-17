@@ -4,86 +4,389 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Class XI CS Organiser — New Sindh Curriculum</title>
-  <link rel="stylesheet" href="/static/style.css?v=17" />
+  <!-- Google Fonts: Poppins (Headings), Inter (Body), JetBrains Mono (Code) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <!-- Apply saved theme before paint to prevent flash -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("xi_theme");
+        if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=28" />
 </head>
 <body>
-  <!-- Dedicated Login Screen (White & Light Blue) -->
+  <!-- =====================================================================
+       SECTION 1: REDESIGNED SPLIT LOGIN SCREEN
+       ===================================================================== -->
   <div id="login-screen" class="login-screen">
-    <div class="login-card">
-      <div class="login-hero">
-        <div class="login-shield" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="54" height="54" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="6" y="8" width="52" height="48" rx="14" fill="#EFF6FF" stroke="#38BDF8" stroke-width="2.5"/>
-            <path d="M32 16L46 22V32C46 41 39.5 47.5 32 50C24.5 47.5 18 41 18 32V22L32 16Z" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.4"/>
-            <path d="M26 32L30 36L38 28" stroke="#0284C7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <div class="login-split">
+      <!-- Left Half: Animated Indigo-to-Cyan Gradient + Floating CS Graphics & Rotating Quotes -->
+      <aside class="login-visual-pane" aria-hidden="false">
+        <div class="login-circuit-bg" aria-hidden="true">
+          <svg class="circuit-svg-bg" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" fill="none">
+            <defs>
+              <pattern id="circuit-grid" width="120" height="120" patternUnits="userSpaceOnUse">
+                <path d="M0 30H40L55 45H90M30 0V22L45 37V80M85 0V25L70 40V120M0 95H35L50 80H120" stroke="rgba(255,255,255,0.14)" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="40" cy="30" r="3" fill="rgba(255,255,255,0.28)"/>
+                <circle cx="90" cy="45" r="3" fill="rgba(6,182,212,0.55)"/>
+                <circle cx="45" cy="80" r="3" fill="rgba(255,255,255,0.28)"/>
+                <circle cx="70" cy="40" r="3" fill="rgba(245,158,11,0.55)"/>
+              </pattern>
+            </defs>
+            <rect width="800" height="800" fill="url(#circuit-grid)" />
           </svg>
         </div>
-        <h2>Class XI CS Organiser</h2>
-        <p class="muted">Sindh Textbook Board (New Curriculum)</p>
-      </div>
 
-      <form id="login-form" class="login-form">
-        <div id="login-step-credentials">
-          <label>Username
-            <span class="login-username-field">
-              <input type="password" id="login-username" autocomplete="username" placeholder="Enter username" required />
-              <button type="button" class="login-visibility-toggle" id="btn-toggle-username" aria-label="Show username" aria-pressed="false">Show</button>
-            </span>
-          </label>
-          <label style="margin-top:10px;">Password
-            <input type="password" id="login-password" autocomplete="current-password" placeholder="Enter password" required />
-          </label>
-          <button type="submit" class="btn btn-primary full-width" id="btn-login-submit" style="margin-top:14px;">Sign In</button>
+        <!-- Floating Binary Rain & CS Symbols -->
+        <div class="login-floating-layer" aria-hidden="true">
+          <div class="binary-col col-1"><span>0</span><span>1</span><span>1</span><span>0</span><span>1</span><span>0</span><span>1</span></div>
+          <div class="binary-col col-2"><span>1</span><span>0</span><span>1</span><span>1</span><span>0</span><span>1</span><span>0</span></div>
+          <div class="binary-col col-3"><span>0</span><span>1</span><span>0</span><span>1</span><span>1</span><span>0</span><span>1</span></div>
+
+          <div class="float-chip chip-code">&lt;/&gt;</div>
+          <div class="float-chip chip-gate-and" title="AND Gate">
+            <svg viewBox="0 0 90 48" width="76" height="40" fill="none">
+              <path d="M4 16H24M4 32H24M62 24H86" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M24 8H42A16 16 0 0 1 42 40H24Z" fill="rgba(255,255,255,0.14)" stroke="currentColor" stroke-width="2.4"/>
+              <text x="29" y="28" fill="currentColor" font-size="10" font-weight="700" font-family="Poppins,sans-serif">AND</text>
+            </svg>
+          </div>
+          <div class="float-chip chip-gate-or" title="OR Gate">
+            <svg viewBox="0 0 96 48" width="80" height="40" fill="none">
+              <path d="M4 16H26M4 32H26M68 24H92" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M22 8Q33 24 22 40Q48 40 68 24Q48 8 22 8Z" fill="rgba(255,255,255,0.14)" stroke="currentColor" stroke-width="2.4"/>
+              <text x="34" y="28" fill="currentColor" font-size="10" font-weight="700" font-family="Poppins,sans-serif">OR</text>
+            </svg>
+          </div>
+          <div class="float-chip chip-gate-not" title="NOT Gate">
+            <svg viewBox="0 0 90 48" width="72" height="38" fill="none">
+              <path d="M4 24H24M60 24H86" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M24 8L50 24L24 40Z" fill="rgba(255,255,255,0.14)" stroke="currentColor" stroke-width="2.4"/>
+              <circle cx="55" cy="24" r="4.5" fill="rgba(255,255,255,0.22)" stroke="currentColor" stroke-width="2.2"/>
+              <text x="27" y="27" fill="currentColor" font-size="8.5" font-weight="700" font-family="Poppins,sans-serif">NOT</text>
+            </svg>
+          </div>
+          <div class="float-chip chip-flowchart" title="Flowchart">
+            <svg viewBox="0 0 92 78" width="74" height="62" fill="none">
+              <rect x="20" y="4" width="52" height="16" rx="8" fill="rgba(255,255,255,0.14)" stroke="currentColor" stroke-width="2"/>
+              <path d="M46 20V28M46 56V64" stroke="currentColor" stroke-width="2"/>
+              <path d="M46 28L72 42L46 56L20 42Z" fill="rgba(6,182,212,0.22)" stroke="currentColor" stroke-width="2"/>
+              <rect x="22" y="64" width="48" height="12" rx="3" fill="rgba(255,255,255,0.14)" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </div>
         </div>
 
-        <div id="login-step-mfa" class="hidden">
-          <div class="mfa-prompt-box">
-            <strong>Two-Factor Authenticator Verification</strong>
-            <p class="muted" style="margin-top:4px;">Enter the 6-digit code from your Authenticator app for <strong id="login-mfa-user">admin</strong>.</p>
-          </div>
-          <label style="margin-top:10px;">6-Digit MFA Code
-            <input type="text" id="login-mfa-code" inputmode="numeric" maxlength="6" placeholder="000000" />
-          </label>
-          <div class="btn-row" style="margin-top:12px;">
-            <button type="button" class="btn" id="btn-login-mfa-back">Back</button>
-            <button type="button" class="btn btn-primary full-width" id="btn-login-mfa-submit">Verify &amp; Sign In</button>
+        <div class="login-visual-content">
+          <h1>Class XI Computer Science</h1>
+          <p class="login-visual-sub">Structured exercises, Python coding practice, 3D logic gate diagrams, and structured study notes in one calm workspace.</p>
+
+          <!-- Rotating Study Quote Card (6s cycle) -->
+          <div class="login-quote-card" id="login-quote-card" aria-live="polite">
+            <div class="quote-badge">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+              <span>Study Inspiration</span>
+            </div>
+            <blockquote id="login-quote-text">"Code is like humour. When you have to explain it, it's bad."</blockquote>
+            <div class="quote-meta" id="login-quote-author">Daily CS Mindset</div>
           </div>
         </div>
+      </aside>
 
-        <div id="login-error" class="login-error hidden"></div>
-      </form>
-      <div class="login-credit">Prepared by Sir Muhammad Arham<br /><span>(Sir Wajid Group Coaching)</span></div>
+      <!-- Right Half: Clean Login Card -->
+      <main class="login-form-pane">
+        <div class="login-card">
+          <div class="login-hero">
+            <div class="login-shield" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="56" height="56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="loginLogoGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#4F46E5"/>
+                    <stop offset="100%" stop-color="#06B6D4"/>
+                  </linearGradient>
+                </defs>
+                <rect x="6" y="8" width="52" height="48" rx="16" fill="url(#loginLogoGrad)"/>
+                <path d="M32 17L45 22.5V31.5C45 40 39 46 32 48.5C25 46 19 40 19 31.5V22.5L32 17Z" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" stroke-width="2.2"/>
+                <path d="M26.5 32.5L30.5 36.5L38.5 28.5" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h2>Class XI CS Organiser</h2>
+            <p class="muted">Sindh Textbook Board (New Curriculum)</p>
+          </div>
+
+          <div class="login-mode-tabs" role="tablist" aria-label="Authentication mode">
+            <button type="button" class="login-mode-btn active" id="auth-tab-signin" role="tab" aria-selected="true">Sign In</button>
+            <button type="button" class="login-mode-btn" id="auth-tab-signup" role="tab" aria-selected="false">Student Sign Up</button>
+          </div>
+
+          <form id="login-form" class="login-form">
+            <div id="login-step-credentials">
+              <label for="login-username">Username
+                <div class="input-icon-wrap login-username-field">
+                  <span class="input-lead-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </span>
+                  <input type="password" id="login-username" autocomplete="username" placeholder="Enter username" required />
+                  <button type="button" class="input-eye-btn login-visibility-toggle" id="btn-toggle-username" aria-label="Show username" aria-pressed="false" title="Show or hide username">
+                    <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="icon-eye-closed hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                  </button>
+                </div>
+              </label>
+
+              <label for="login-password" style="margin-top:14px;">Password
+                <div class="input-icon-wrap">
+                  <span class="input-lead-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                  <input type="password" id="login-password" autocomplete="current-password" placeholder="Enter password" required />
+                  <button type="button" class="input-eye-btn" id="btn-toggle-password" aria-label="Show password" aria-pressed="false" title="Show or hide password">
+                    <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="icon-eye-closed hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                  </button>
+                </div>
+              </label>
+
+              <button type="submit" class="btn btn-primary btn-login-glow full-width" id="btn-login-submit" style="margin-top:18px;">
+                <span class="btn-spinner hidden" aria-hidden="true"></span>
+                <span class="btn-label">Sign In</span>
+                <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+
+              <div class="auth-inline-actions">
+                <button type="button" class="auth-inline-link" id="btn-open-student-reset">Forgot / Change Student Password?</button>
+              </div>
+            </div>
+
+            <div id="login-step-mfa" class="hidden">
+              <div class="mfa-prompt-box">
+                <strong>Two-Factor Authenticator Verification</strong>
+                <p class="muted" style="margin-top:4px;">Enter the 6-digit code from your Authenticator app for <strong id="login-mfa-user">admin</strong>.</p>
+              </div>
+              <label for="login-mfa-code" style="margin-top:12px;">6-Digit MFA Code
+                <div class="input-icon-wrap">
+                  <span class="input-lead-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+                  </span>
+                  <input type="text" id="login-mfa-code" inputmode="numeric" maxlength="6" placeholder="000000" />
+                </div>
+              </label>
+              <div class="btn-row" style="margin-top:14px;">
+                <button type="button" class="btn" id="btn-login-mfa-back">Back</button>
+                <button type="button" class="btn btn-primary btn-login-glow full-width" id="btn-login-mfa-submit">Verify &amp; Sign In</button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Student Sign Up Form (Stored in Supabase) -->
+          <form id="signup-form" class="login-form hidden">
+            <label for="signup-username">Username
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </span>
+                <input type="text" id="signup-username" autocomplete="username" placeholder="Choose username" required />
+              </div>
+            </label>
+
+            <label for="signup-center" style="margin-top:12px;">Center / Coaching Name
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>
+                </span>
+                <input type="text" id="signup-center" autocomplete="organization" placeholder="Enter center name" required />
+              </div>
+            </label>
+
+            <label for="signup-password" style="margin-top:12px;">Password
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input type="password" id="signup-password" autocomplete="new-password" placeholder="Create password" required />
+                <button type="button" class="input-eye-btn" id="btn-toggle-signup-pw" aria-label="Show password" aria-pressed="false" title="Show or hide password">
+                  <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="icon-eye-closed hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
+            </label>
+
+            <label for="signup-security-code" style="margin-top:12px;">Security Code <span class="label-hint">(for changing password)</span>
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+                </span>
+                <input type="password" id="signup-security-code" autocomplete="off" placeholder="Set security code (min 4 chars)" required />
+                <button type="button" class="input-eye-btn" id="btn-toggle-signup-sec" aria-label="Show security code" aria-pressed="false" title="Show or hide security code">
+                  <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="icon-eye-closed hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
+            </label>
+
+            <button type="submit" class="btn btn-primary btn-login-glow full-width" id="btn-signup-submit" style="margin-top:16px;">
+              <span class="btn-spinner hidden" aria-hidden="true"></span>
+              <span class="btn-label">Create Student Account</span>
+              <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+          </form>
+
+          <!-- Student Password Change / Reset via Security Code -->
+          <form id="student-reset-form" class="login-form hidden">
+            <div class="mfa-prompt-box">
+              <strong>Change Student Password</strong>
+              <p class="muted" style="margin-top:4px;">Verify your <strong>Security Code</strong> to set a new password. No MFA required.</p>
+            </div>
+
+            <label for="reset-username" style="margin-top:12px;">Username
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </span>
+                <input type="text" id="reset-username" autocomplete="username" placeholder="Enter student username" required />
+              </div>
+            </label>
+
+            <label for="reset-security-code" style="margin-top:12px;">Security Code
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+                </span>
+                <input type="password" id="reset-security-code" autocomplete="off" placeholder="Enter your security code" required />
+                <button type="button" class="input-eye-btn" id="btn-toggle-reset-sec" aria-label="Show security code" aria-pressed="false" title="Show or hide security code">
+                  <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="icon-eye-closed hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
+            </label>
+
+            <label for="reset-new-password" style="margin-top:12px;">New Password
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input type="password" id="reset-new-password" autocomplete="new-password" placeholder="Enter new password" required />
+                <button type="button" class="input-eye-btn" id="btn-toggle-reset-pw" aria-label="Show password" aria-pressed="false" title="Show or hide password">
+                  <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="icon-eye-closed hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
+            </label>
+
+            <label for="reset-confirm-password" style="margin-top:12px;">Confirm New Password
+              <div class="input-icon-wrap">
+                <span class="input-lead-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input type="password" id="reset-confirm-password" autocomplete="new-password" placeholder="Confirm new password" required />
+              </div>
+            </label>
+
+            <div class="btn-row" style="margin-top:14px;">
+              <button type="button" class="btn" id="btn-reset-back">Back</button>
+              <button type="submit" class="btn btn-primary btn-login-glow full-width" id="btn-student-reset-submit">
+                <span class="btn-spinner hidden" aria-hidden="true"></span>
+                <span class="btn-label">Update Password</span>
+              </button>
+            </div>
+          </form>
+
+          <div id="login-error" class="login-error hidden"></div>
+          <div id="login-success" class="login-success hidden"></div>
+          <div class="login-credit">Prepared by Sir Muhammad Arham<br /><span>(Sir Wajid Group Coaching)</span></div>
+        </div>
+      </main>
     </div>
   </div>
 
+  <!-- =====================================================================
+       SECTION 2: REDESIGNED APP SHELL, STICKY GLASS TOP BAR & SIDEBAR
+       ===================================================================== -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- Top Bar -->
+    <!-- Sticky Glass Top Bar -->
     <header class="top-bar">
-      <button class="btn menu-toggle" id="btn-menu-toggle" type="button" aria-label="Close menu" aria-expanded="true" aria-controls="sidebar-menu">☰</button>
-      <div class="brand">
-        <div class="brand-graphic" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="52" height="52" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="4" y="6" width="56" height="52" rx="14" fill="#EFF6FF" stroke="#38BDF8" stroke-width="2.5"/>
-            <rect x="13" y="16" width="38" height="25" rx="4" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
-            <path d="M9 44H55L52 49H12L9 44Z" fill="#0284C7"/>
-            <path d="M23 24L18 28.5L23 33" stroke="#0284C7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M41 24L46 28.5L41 33" stroke="#0284C7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M34 22L30 35" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
-            <circle cx="52" cy="13" r="4" fill="#0284C7"/>
-          </svg>
-        </div>
-        <div>
-          <h1>Class XI Computer Science Organiser</h1>
-          <div class="sub-line" id="daily-status-line">Sindh Textbook Board (New Book)</div>
+      <div class="top-bar-left">
+        <button class="btn menu-toggle" id="btn-menu-toggle" type="button" aria-label="Toggle side menu" aria-expanded="true" aria-controls="sidebar-menu" title="Collapse or expand menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <div class="brand-graphic" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="navLogoGrad" x1="4" y1="6" x2="60" y2="58" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#4F46E5"/>
+                  <stop offset="100%" stop-color="#06B6D4"/>
+                </linearGradient>
+              </defs>
+              <rect x="4" y="6" width="56" height="52" rx="16" fill="url(#navLogoGrad)"/>
+              <rect x="14" y="16" width="36" height="23" rx="5" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" stroke-width="2"/>
+              <path d="M11 43H53L50 48H14L11 43Z" fill="#FFFFFF" opacity="0.9"/>
+              <path d="M23 23.5L18.5 27.5L23 31.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M41 23.5L45.5 27.5L41 31.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M34 21.5L30 33.5" stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>Class XI Computer Science Organiser</h1>
+            <div class="sub-line" id="daily-status-line">Sindh Textbook Board (New Book)</div>
+          </div>
         </div>
       </div>
 
       <div class="top-actions">
-        <button class="btn btn-primary admin-only" id="btn-check-now">Check BIEK Now</button>
-        <button class="btn admin-only" id="btn-load-book">Load Book / TOC</button>
-        <button class="btn admin-only" id="btn-sources">Sources</button>
-        <span class="pill pill-accent" id="auth-user-badge">User</span>
-        <button class="btn btn-sm" id="btn-logout" type="button">Sign Out</button>
+        <!-- Admin Tools Dropdown (contains Check BIEK Now, Load Book / TOC, Sources) -->
+        <div class="admin-tools-dropdown admin-only" id="admin-tools-dropdown">
+          <button class="btn pill-tools-btn" id="btn-admin-tools" type="button" aria-expanded="false" aria-controls="admin-tools-menu">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Manage Tools</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="admin-tools-menu hidden" id="admin-tools-menu" role="menu">
+            <button class="dropdown-item admin-only" id="btn-check-now" type="button" role="menuitem">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span>Check BIEK Now</span>
+            </button>
+            <button class="dropdown-item admin-only" id="btn-load-book" type="button" role="menuitem">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <span>Load Book / TOC</span>
+            </button>
+            <button class="dropdown-item admin-only" id="btn-sources" type="button" role="menuitem">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              <span>Sources</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dark Mode Toggle -->
+        <button class="btn btn-theme-toggle" id="btn-theme-toggle" type="button" aria-label="Toggle dark mode" title="Switch light / dark theme">
+          <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="theme-icon-sun hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+
+        <!-- User Badge with Avatar Circle -->
+        <div class="user-badge-chip">
+          <span class="user-avatar" id="auth-user-avatar" aria-hidden="true">U</span>
+          <span class="user-badge-text" id="auth-user-badge">User</span>
+        </div>
+
+        <button class="btn btn-sm student-only hidden" id="btn-student-change-pw" type="button" title="Change password using security code">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+          <span class="logout-label">Password</span>
+        </button>
+
+        <button class="btn btn-sm btn-logout-pill" id="btn-logout" type="button" title="Sign Out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          <span class="logout-label">Sign Out</span>
+        </button>
       </div>
     </header>
 
@@ -94,104 +397,247 @@
     </div>
 
     <div class="workspace">
-      <!-- Left Sidebar -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
+      <!-- Gradient Dark-Indigo Sidebar -->
       <aside class="sidebar" id="sidebar-menu">
-        <div class="sb-section">MENU</div>
-        <button class="sb-btn admin-only" data-view="biek" id="nav-biek">
-          <span>Latest from BIEK</span>
+        <div class="sb-section">
+          <span class="sb-section-label">MENU</span>
+        </div>
+        <button class="sb-btn" data-view="dashboard" id="nav-dashboard" title="Home Dashboard">
+          <span class="sb-btn-main">
+            <span class="sb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            </span>
+            <span class="sb-label">Dashboard</span>
+          </span>
+        </button>
+        <button class="sb-btn admin-only" data-view="biek" id="nav-biek" title="Latest from BIEK">
+          <span class="sb-btn-main">
+            <span class="sb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+            </span>
+            <span class="sb-label">Latest from BIEK</span>
+          </span>
           <span class="pill pill-danger hidden" id="badge-biek-new">0</span>
         </button>
-        <button class="sb-btn" data-view="announcements" id="nav-announcements">
-          <span>Announcements</span>
+        <button class="sb-btn" data-view="announcements" id="nav-announcements" title="Announcements">
+          <span class="sb-btn-main">
+            <span class="sb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            </span>
+            <span class="sb-label">Announcements</span>
+          </span>
           <span class="pill pill-accent hidden" id="badge-announcements">0</span>
         </button>
-        <button class="sb-btn" data-view="practice" id="nav-practice">
-          <span>Practise Questions</span>
-          <span class="pill pill-accent">Theory &amp; Code</span>
+        <button class="sb-btn" data-view="practice" id="nav-practice" title="Practise Questions">
+          <span class="sb-btn-main">
+            <span class="sb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </span>
+            <span class="sb-label">Practise Questions</span>
+          </span>
+          <span class="pill pill-cyan">T &amp; C</span>
         </button>
-        <button class="sb-btn" data-view="test" id="nav-test">
-          <span>Make a Test</span>
-          <span class="pill">2027 Format</span>
+        <button class="sb-btn" data-view="test" id="nav-test" title="Make a Test">
+          <span class="sb-btn-main">
+            <span class="sb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+            </span>
+            <span class="sb-label">Make a Test</span>
+          </span>
+          <span class="pill pill-amber">2027</span>
         </button>
-        <button class="sb-btn admin-only" data-view="admin" id="nav-admin">
-          <span>Admin Settings</span>
-          <span class="pill">MFA &amp; Access</span>
+        <button class="sb-btn" data-view="model-solutions" id="nav-model-solutions" title="Model Paper Solutions">
+          <span class="sb-btn-main">
+            <span class="sb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </span>
+            <span class="sb-label">Model Paper Solutions</span>
+          </span>
+          <span class="pill">Key</span>
+        </button>
+        <button class="sb-btn admin-only" data-view="admin" id="nav-admin" title="Admin Dashboard">
+          <span class="sb-btn-main">
+            <span class="sb-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+            </span>
+            <span class="sb-label">Admin Dashboard</span>
+          </span>
+          <span class="pill pill-purple">ADMIN</span>
         </button>
 
-        <div id="sidebar-chapters-section">
-          <div class="sb-section">CHAPTER EXERCISES</div>
+        <div id="sidebar-chapters-section" class="sb-chapters-wrap">
+          <div class="sb-section">
+            <span class="sb-section-label">CHAPTER EXERCISES</span>
+            <span class="sb-progress-badge" id="badge-chapters-progress">0/6</span>
+          </div>
           <div id="sidebar-chapters" class="sb-chapters"></div>
         </div>
-
       </aside>
 
       <!-- Main Area -->
       <main class="main-area">
-        <!-- View 0: Student Announcements (Published from BIEK by Admin) -->
+        <!-- =====================================================================
+             SECTION 3: STUDENT DASHBOARD (HOME)
+             ===================================================================== -->
+        <section id="view-dashboard" class="view hidden">
+          <div class="hero-card hero-student-dash">
+            <div class="hero-copy">
+              <div class="hero-eyebrow">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                <span>Class XI Computer Science &bull; Home</span>
+              </div>
+              <h2 id="dash-greeting">Good morning, Student</h2>
+              <p class="muted quote-day-line" id="dash-quote">"First, solve the problem. Then, write the code."</p>
+            </div>
+            <div class="hero-actions dash-quick-actions">
+              <button class="btn btn-primary" id="dash-act-test" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span>Make a Test</span>
+              </button>
+              <button class="btn btn-cyan" id="dash-act-mcq" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                <span>Practise MCQs</span>
+              </button>
+              <button class="btn" id="dash-act-model" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <span>Model Papers</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Row of Colourful Stat Cards -->
+          <div class="stats-grid">
+            <article class="stat-card stat-indigo">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Questions Practised</div>
+                <div class="stat-value" id="stat-practised">0</div>
+                <div class="stat-sub" id="stat-practised-sub">In bank: 0 questions</div>
+              </div>
+            </article>
+
+            <article class="stat-card stat-cyan">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Tests Taken</div>
+                <div class="stat-value" id="stat-tests">0</div>
+                <div class="stat-sub">75-mark BIEK 2027 format</div>
+              </div>
+            </article>
+
+            <article class="stat-card stat-emerald">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Chapters Completed</div>
+                <div class="stat-value" id="stat-chapters">0 / 6</div>
+                <div class="stat-sub">Explore units &amp; exercises</div>
+              </div>
+            </article>
+
+            <article class="stat-card stat-amber">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Study Streak</div>
+                <div class="stat-value" id="stat-streak">1 day</div>
+                <div class="stat-sub">Keep practising daily</div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Chapter Cards Grid -->
+          <div class="section-header-row">
+            <div>
+              <h3>Curriculum Chapters</h3>
+              <p class="muted">Select any unit to study chapter exercises or jump into topic practice.</p>
+            </div>
+          </div>
+          <div id="dash-chapters-grid" class="chapters-grid"></div>
+        </section>
+
+        <!-- View 0: Student Announcements (Published from BIEK by Admin + Model Paper PDF) -->
         <section id="view-announcements" class="view hidden">
           <div class="hero-card">
             <div class="hero-copy">
-              <h2>Announcements — Official BIEK Notices</h2>
-              <p class="muted">Important updates, circulars, and date sheets selected by Admin from Latest from BIEK.</p>
+              <h2>Announcements — Official BIEK Notices &amp; Model Paper</h2>
+              <p class="muted">Official BIEK Model Question Paper PDF and circulars published by Admin.</p>
             </div>
           </div>
+          <div id="announcements-model-paper" class="cards-stack" style="margin-bottom:14px;"></div>
           <div id="announcements-list" class="cards-stack"></div>
         </section>
 
-        <!-- View 1: Practise Questions (Chapters -> Topics -> Theory & Coding) -->
+        <!-- =====================================================================
+             SECTION 4: REDESIGNED PRACTISE QUESTIONS PAGE
+             ===================================================================== -->
         <section id="view-practice" class="view hidden">
-          <div class="hero-card">
+          <div class="hero-card hero-practice-gradient">
             <div class="hero-copy">
+              <div class="hero-eyebrow">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span>Topic-Wise Bank &bull; Theory &amp; Python</span>
+              </div>
               <h2>Practise Questions — Chapters &amp; Topics</h2>
-              <p class="muted">Includes Chapter Exercises, BIEK 2027 Model Paper, Book Theory &amp; Coding Qs (MCQs, Short, Long) + Upload PDF extraction.</p>
+              <p class="muted">Browse chapter exercises, model paper questions, and MCQs, Short, and Long questions by topic.</p>
+              <!-- Segmented Theory / Code Control (syncs with #prac-cat-filter) -->
+              <div class="segmented-control" id="prac-cat-segmented" role="group" aria-label="Filter by Theory or Coding">
+                <button type="button" class="seg-btn active" data-cat="all">All</button>
+                <button type="button" class="seg-btn" data-cat="Theory">
+                  <span class="dot dot-blue"></span>Theory
+                </button>
+                <button type="button" class="seg-btn" data-cat="Coding">
+                  <span class="dot dot-green"></span>Code
+                </button>
+              </div>
             </div>
             <div class="hero-actions">
-              <svg viewBox="0 0 110 72" width="96" height="62" fill="none" aria-hidden="true">
-                <rect x="8" y="10" width="44" height="52" rx="8" fill="#FFFFFF" stroke="#38BDF8" stroke-width="2"/>
-                <line x1="17" y1="24" x2="43" y2="24" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
-                <line x1="17" y1="34" x2="43" y2="34" stroke="#7DD3FC" stroke-width="2.5" stroke-linecap="round"/>
-                <line x1="17" y1="44" x2="36" y2="44" stroke="#BAE6FD" stroke-width="2.5" stroke-linecap="round"/>
-                <rect x="58" y="16" width="44" height="40" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
-                <path d="M72 30L66 36L72 42M88 30L94 36L88 42M82 28L78 44" stroke="#0369A1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <input type="file" id="prac-pdf-input" accept=".pdf" class="hidden" />
-              <button class="btn" id="btn-upload-practice-pdf">Load PDF</button>
-              <button class="btn" id="btn-practice-imports" aria-expanded="false">Imported PDFs</button>
-              <button class="btn btn-primary" id="btn-add-practice">+ Add Question</button>
+              <button class="btn btn-primary btn-floating-add" id="btn-add-practice" type="button">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                <span>+ Add Question</span>
+              </button>
             </div>
           </div>
-
-          <div id="practice-imports-panel" class="card practice-imports-panel hidden">
-            <div class="row-between"><strong>Imported Practice PDFs</strong><button class="btn btn-sm" id="btn-refresh-practice-imports">Refresh</button></div>
-            <div id="practice-imports-list" class="cards-stack"></div>
-          </div>
-
-          <div id="prac-upload-result" class="card hidden"></div>
 
           <div class="practice-layout">
             <div class="card practice-tree" id="practice-tree"></div>
             <div class="practice-content">
               <div class="card filter-bar">
                 <div class="practice-heading-row">
-                  <button class="btn menu-toggle practice-tree-toggle" id="btn-practice-tree-toggle" type="button" aria-label="Close chapters and topics" aria-expanded="true" aria-controls="practice-tree">☰</button>
+                  <button class="btn menu-toggle practice-tree-toggle" id="btn-practice-tree-toggle" type="button" aria-label="Close chapters and topics" aria-expanded="true" aria-controls="practice-tree">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+                  </button>
                   <strong id="practice-selected-heading">All Chapters &amp; Topics</strong>
                   <button class="btn btn-sm hidden" id="btn-clear-practice-source" type="button">Clear source filter</button>
                   <button class="btn btn-sm btn-danger-soft hidden" id="btn-delete-practice-source" type="button">Delete all questions from this source</button>
                 </div>
                 <div class="filter-controls">
-                  <select id="prac-cat-filter">
+                  <select id="prac-cat-filter" aria-label="Category filter">
                     <option value="all">Theory + Coding</option>
                     <option value="Theory">Theory Only</option>
                     <option value="Coding">Coding Only</option>
                   </select>
-                  <select id="prac-type-filter">
+                  <select id="prac-type-filter" aria-label="Question type filter">
                     <option value="all">All Types</option>
                     <option value="MCQ">MCQ</option>
                     <option value="Short">Short</option>
                     <option value="Long">Long</option>
                   </select>
-                  <input type="text" id="prac-search" placeholder="Search questions..." />
+                  <input type="text" id="prac-search" placeholder="Search questions..." aria-label="Search practice questions" />
+                  <button class="btn btn-primary" id="btn-generate-more" type="button" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                    <span>Generate more questions</span>
+                  </button>
                 </div>
+                <div id="generated-questions-panel" class="card hidden"></div>
               </div>
               <div id="practice-questions-list" class="cards-stack"></div>
             </div>
@@ -206,8 +652,9 @@
               <p class="muted" id="biek-schedule-summary">2026 &amp; Old Book material removed automatically. Daily check active.</p>
             </div>
             <div class="hero-actions">
-              <label class="toggle-chip">
+              <label class="toggle-chip toggle-switch-chip">
                 <input type="checkbox" id="chk-daily-scrape" checked />
+                <span class="switch-slider" aria-hidden="true"></span>
                 <span>Daily Auto-Scrape (24h)</span>
               </label>
               <button class="btn" id="btn-mark-all-seen">Mark All Seen</button>
@@ -266,10 +713,10 @@
               <p class="muted">Select chapters &amp; topics below. Max. Marks: 60 (Sec B &amp; C) + 15 (Sec A) = 75 Marks: Section A (15 MCQs = 15 Marks), Section B (10 Short Qs with OR on i–v = 30 Marks), Section C (Q3–Q7 Detailed with OR on Q3, answer any 3 = 30 Marks) + Answer Key.</p>
             </div>
             <svg viewBox="0 0 96 68" width="88" height="60" fill="none" aria-hidden="true">
-              <rect x="14" y="6" width="54" height="56" rx="8" fill="#FFFFFF" stroke="#0284C7" stroke-width="2"/>
-              <path d="M26 20H56M26 30H56M26 40H46" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
-              <circle cx="68" cy="48" r="14" fill="#E0F2FE" stroke="#0369A1" stroke-width="2"/>
-              <path d="M62 48L66.5 52.5L75 43.5" stroke="#0369A1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="14" y="6" width="54" height="56" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2"/>
+              <path d="M26 20H56M26 30H56M26 40H46" stroke="#06B6D4" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="68" cy="48" r="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+              <path d="M62 48L66.5 52.5L75 43.5" stroke="#10B981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
 
@@ -299,45 +746,172 @@
                 <div id="test-topics-tree" class="checks-list"></div>
               </div>
 
-              <label class="toggle-chip">
+              <div class="sub-box">
+                <strong style="display:block;margin-bottom:6px;">Question Sources (Auto-Balanced)</strong>
+                <div class="btn-row" style="gap:10px;flex-wrap:wrap;">
+                  <label class="toggle-chip" style="flex-direction:row;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+                    <input type="checkbox" class="test-source-chk" id="test-src-exercise" value="exercise" checked />
+                    <span>Exercises</span>
+                  </label>
+                  <label class="toggle-chip" style="flex-direction:row;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+                    <input type="checkbox" class="test-source-chk" id="test-src-practice" value="practice" checked />
+                    <span>Practise</span>
+                  </label>
+                  <label class="toggle-chip" style="flex-direction:row;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+                    <input type="checkbox" class="test-source-chk" id="test-src-model" value="model_paper" checked />
+                    <span>Model Paper</span>
+                  </label>
+                </div>
+              </div>
+
+              <label class="toggle-chip toggle-switch-chip">
                 <input type="checkbox" id="test-shuffle" checked />
+                <span class="switch-slider" aria-hidden="true"></span>
                 <span>Shuffle selected questions</span>
+              </label>
+
+              <label>Number of papers
+                <select id="test-paper-count">
+                  <option value="1">1 paper</option>
+                  <option value="2">2 papers</option>
+                  <option value="3">3 papers</option>
+                </select>
               </label>
 
               <button class="btn btn-primary full-width" id="btn-generate-test">Generate Paper</button>
               <div class="btn-row">
                 <button class="btn full-width" id="btn-test-docx">Export Word (.docx)</button>
-                <button class="btn full-width" id="btn-test-pdf">Export Questions PDF (.pdf)</button>
+                <button class="btn full-width" id="btn-test-pdf">Export Current Paper PDF</button>
               </div>
               <div id="test-download-bar" class="download-ready-box hidden"></div>
             </div>
 
             <div class="card test-preview">
-              <div class="tabs-bar">
-                <button class="tab-btn active" data-testtab="paper">Question Paper (75 Marks)</button>
-                <button class="tab-btn" data-testtab="key">Answer Key &amp; Solutions</button>
+              <div id="generated-papers-nav" class="generated-papers-nav hidden">
+                <div id="generated-paper-tabs" class="btn-row" role="tablist" aria-label="Generated papers"></div>
+                <div id="generated-paper-downloads" class="btn-row" aria-label="Download each generated paper"></div>
               </div>
-              <div id="preview-paper" class="preview-html">
+              <div class="tabs-bar test-preview-tabs" role="tablist" aria-label="Generated test views">
+                <button class="tab-btn active" id="tab-test-paper" role="tab" aria-selected="true" aria-controls="preview-paper" data-testtab="paper">Question Paper (75 Marks)</button>
+                <button class="tab-btn" id="tab-test-key" role="tab" aria-selected="false" aria-controls="preview-key" data-testtab="key">Answer Key &amp; Solutions</button>
+              </div>
+              <div id="preview-paper" class="preview-html" role="tabpanel" aria-labelledby="tab-test-paper" tabindex="0">
                 <p class="muted">Select chapters and topics on the left, then click <strong>Generate Paper</strong>.</p>
               </div>
-              <div id="preview-key" class="preview-html hidden">
+              <div id="preview-key" class="preview-html hidden" role="tabpanel" aria-labelledby="tab-test-key" tabindex="0">
                 <p class="muted">The complete Answer Key will appear here.</p>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- View 5: Admin Settings (Student Visibility + Authenticator MFA + Password Change) -->
-        <section id="view-admin" class="view hidden">
+        <!-- View: Model Paper Solutions (student access controlled by Admin) -->
+        <section id="view-model-solutions" class="view hidden">
           <div class="hero-card">
             <div class="hero-copy">
-              <h2>Admin Control Center — Student Visibility &amp; Authenticator (MFA)</h2>
-              <p class="muted">Configure which tabs and inside-tab features students can see, set up TOTP Authenticator MFA, and manage hashed passwords.</p>
+              <h2>Model Paper Solutions</h2>
+              <p class="muted">Model-paper MCQs, short answers, and detailed 10-mark solutions.</p>
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="btn-model-solutions-pdf" type="button">Download Solutions PDF</button>
+            </div>
+          </div>
+          <div id="model-solutions-status" class="muted" aria-live="polite"></div>
+          <div id="model-solutions-list" class="cards-stack"></div>
+        </section>
+
+        <!-- =====================================================================
+             SECTION 5: REDESIGNED ADMIN DASHBOARD
+             ===================================================================== -->
+        <section id="view-admin" class="view hidden">
+          <div class="hero-card hero-admin-navy">
+            <div class="hero-copy">
+              <div class="admin-badge-row">
+                <span class="admin-role-badge">ADMIN</span>
+                <span class="admin-subtag">Control Center &amp; Security</span>
+              </div>
+              <h2>Admin Dashboard — Overview, Access &amp; Security</h2>
+              <p class="muted">Monitor curriculum totals, publish BIEK announcements, manage student tab visibility, and configure TOTP MFA.</p>
+            </div>
+          </div>
+
+          <!-- Admin Overview Stat Cards -->
+          <div class="stats-grid admin-stats-grid">
+            <article class="stat-card stat-indigo">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Student Access Tabs</div>
+                <div class="stat-value" id="adm-stat-students">0 / 5</div>
+                <div class="stat-sub">Student portal visibility</div>
+              </div>
+            </article>
+
+            <article class="stat-card stat-emerald">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Total Questions</div>
+                <div class="stat-value" id="adm-stat-questions">0</div>
+                <div class="stat-sub">Exercises + practice bank</div>
+              </div>
+            </article>
+
+            <article class="stat-card stat-cyan">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Announcements</div>
+                <div class="stat-value" id="adm-stat-announcements">0</div>
+                <div class="stat-sub">Published to students</div>
+              </div>
+            </article>
+
+            <article class="stat-card stat-amber">
+              <div class="stat-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg>
+              </div>
+              <div class="stat-body">
+                <div class="stat-label">Latest BIEK Updates</div>
+                <div class="stat-value" id="adm-stat-biek">0</div>
+                <div class="stat-sub" id="adm-stat-biek-sub">New Book 2027+ feed</div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Admin Table: Latest BIEK & Curriculum Feed -->
+          <div class="card admin-table-card">
+            <div class="row-between" style="margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0;">Latest BIEK Updates &amp; Quick Actions</h3>
+                <p class="muted">Zebra-striped live summary with status pills and instant actions.</p>
+              </div>
+              <button class="btn btn-sm" id="btn-adm-open-biek" type="button">Open Full BIEK Feed</button>
+            </div>
+            <div class="table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Student Feed</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-overview-table-body">
+                  <tr><td colspan="5" class="muted">Loading BIEK overview...</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
 
           <div class="tabs-bar" style="margin-bottom:14px;">
             <button class="tab-btn active" data-admintab="visibility">Student Visibility Controls</button>
+            <button class="tab-btn" data-admintab="students">Registered Students</button>
             <button class="tab-btn" data-admintab="security">Authenticator (MFA) &amp; Password</button>
           </div>
 
@@ -354,8 +928,38 @@
               </div>
             </div>
             <div class="row-between card" style="margin-top:12px;">
-              <div class="muted" id="visibility-status-msg">Student permissions synced automatically with backend RBAC. Upload PDF is disabled by default for students.</div>
+              <div class="muted" id="visibility-status-msg">Student permissions synced automatically with backend RBAC.</div>
               <button class="btn btn-primary" id="btn-save-visibility" type="button">Save Student Visibility</button>
+            </div>
+          </div>
+
+          <!-- Sub-panel B2: Registered Students List -->
+          <div id="admin-panel-students" class="admin-panel hidden">
+            <div class="card admin-table-card">
+              <div class="row-between" style="margin-bottom:10px;">
+                <div>
+                  <h3 style="margin:0;">Registered Student Accounts</h3>
+                  <p class="muted">Students who signed up with username, coaching center name, and security code (stored in Supabase).</p>
+                </div>
+                <button class="btn btn-sm" id="btn-refresh-students" type="button">Refresh</button>
+              </div>
+              <div class="table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Center Name</th>
+                      <th>Role</th>
+                      <th>MFA</th>
+                      <th>Registered At</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adm-students-table-body">
+                    <tr><td colspan="6" class="muted">Loading student accounts...</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -403,7 +1007,7 @@
                 <h3>2. Change Admin Password</h3>
                 <p class="muted" style="margin-bottom:10px;">For security, changing the Admin password requires verifying your Authenticator MFA code first. Passwords are stored strictly as salted PBKDF2 hashes.</p>
 
-                <div id="cpw-need-mfa-warning" class="sub-box" style="background:#eff6ff;border-color:#93c5fd;">
+                <div id="cpw-need-mfa-warning" class="sub-box" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;">
                   <strong>Authenticator MFA Required First</strong>
                   <p class="muted" style="margin-top:4px;" id="cpw-gate-text">Set up and enable Authenticator (MFA) on the left card before updating the Admin password.</p>
                 </div>
@@ -430,16 +1034,6 @@
                   <button class="btn btn-primary full-width" id="btn-change-password" type="button" style="margin-top:10px;">Update Admin Password</button>
                 </div>
                 <div id="cpw-msg" class="muted" style="margin-top:8px;"></div>
-
-                <hr style="margin:14px 0;" />
-                <h4>3. Student Account Password</h4>
-                <p class="muted" style="font-size:13px;margin-bottom:8px;">Default Student login is <code>student / student</code>. Admin can update it here (stored hashed).</p>
-                <div class="btn-row">
-                  <input type="password" id="stu-new-pw" placeholder="New student password" />
-                  <input type="text" id="stu-mfa-code" inputmode="numeric" maxlength="6" placeholder="MFA code (if enabled)" style="max-width:170px;" />
-                  <button class="btn" id="btn-reset-student-pw" type="button">Update Student Password</button>
-                </div>
-                <div id="stu-pw-msg" class="muted" style="margin-top:6px;"></div>
               </div>
             </div>
           </div>
@@ -448,6 +1042,9 @@
     </div>
     <footer class="app-footer">Made by <strong>Sir Arham</strong> <span>(Sir Wajid Group Coaching)</span></footer>
   </div>
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Modal: Load Book / TOC -->
   <div id="modal-book" class="modal hidden">
@@ -461,8 +1058,9 @@
           <select id="modal-pdf-select"></select>
         </label>
         <input type="text" id="modal-pdf-path" placeholder="Full path to book PDF..." />
-        <label class="toggle-chip">
+        <label class="toggle-chip toggle-switch-chip">
           <input type="checkbox" id="modal-extract-full" checked />
+          <span class="switch-slider" aria-hidden="true"></span>
           <span>Extract chapter exercises &amp; topics (uses OCR if scanned)</span>
         </label>
         <p class="muted" id="modal-ocr-status"></p>
@@ -532,16 +1130,10 @@
           </select>
         </label>
       </div>
-      <label>Question Text
-        <textarea id="ap-question" rows="3" placeholder="Enter question..."></textarea>
-      </label>
-      <label>Model Solution or Python Code
-        <textarea id="ap-answer" rows="5" placeholder="Enter solution or Python code..."></textarea>
-      </label>
-      <label>MCQ Options (one per line, if applicable)
-        <textarea id="ap-options" rows="3" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea>
-      </label>
-      <div class="right-align">
+      <p class="muted">Chapter, topic, category, and question type apply to every question below. Leave the answer blank to auto-generate an exam-ready solution via OpenAI using the saved criteria.</p>
+      <div id="ap-question-rows" class="cards-stack"></div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn" id="btn-add-question-row" type="button">+ Add another question</button>
         <button class="btn btn-primary" id="btn-save-practice">Save Question</button>
       </div>
     </div>
@@ -572,6 +1164,32 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=20"></script>
+  <!-- Modal: Signed-in Student Change Password (Security Code, No MFA) -->
+  <div id="modal-student-password" class="modal hidden">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <h3>Change Student Password</h3>
+        <button class="btn" type="button" onclick="closeModal('modal-student-password')">Close</button>
+      </div>
+      <p class="muted" style="margin-bottom:12px;">Enter the Security Code you chose during sign up to update your password. Students do not need MFA.</p>
+      <div class="cards-stack">
+        <label>Security Code
+          <input type="password" id="spw-security-code" autocomplete="off" placeholder="Enter your security code" />
+        </label>
+        <label>New Password
+          <input type="password" id="spw-new-password" autocomplete="new-password" placeholder="Enter new password (min 4 chars)" />
+        </label>
+        <label>Confirm New Password
+          <input type="password" id="spw-confirm-password" autocomplete="new-password" placeholder="Confirm new password" />
+        </label>
+      </div>
+      <div id="spw-msg" class="muted" style="margin-top:10px;"></div>
+      <div class="right-align" style="margin-top:14px;">
+        <button class="btn btn-primary" id="btn-save-student-password" type="button">Update Password</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=28"></script>
 </body>
 </html>

@@ -55,9 +55,9 @@ STUDENT_PERMISSION_SCHEMA: List[Dict[str, Any]] = [
                 "default": False,
             },
             {
-                "key": "export_files",
-                "label": "Export chapter questions to Word / PDF",
-                "default": False,
+                "key": "export_pdf",
+                "label": "Students can export chapter questions to PDF",
+                "default": True,
             },
         ],
     },
@@ -87,11 +87,6 @@ STUDENT_PERMISSION_SCHEMA: List[Dict[str, Any]] = [
                 "label": "Delete practice questions",
                 "default": False,
             },
-            {
-                "key": "upload_pdf",
-                "label": "Upload / Load PDF & view Imported PDFs",
-                "default": False,
-            },
         ],
     },
     {
@@ -108,6 +103,19 @@ STUDENT_PERMISSION_SCHEMA: List[Dict[str, Any]] = [
             {
                 "key": "export_files",
                 "label": "Download generated test (Word / PDF)",
+                "default": True,
+            },
+        ],
+    },
+    {
+        "tab_id": "model_solutions",
+        "label": "Model Paper Solutions",
+        "description": "Prepared BIEK model-paper answers with complete solutions.",
+        "default_visible": False,
+        "features": [
+            {
+                "key": "download_pdf",
+                "label": "Download model-paper solutions as PDF",
                 "default": True,
             },
         ],

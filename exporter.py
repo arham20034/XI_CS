@@ -77,9 +77,25 @@ def _pick_tiered(
 ) -> List[Dict[str, Any]]:
     """Pick `needed` unique questions preferring selected topics -> selected chapters -> full book."""
     pools = [list(primary_pool), list(secondary_pool), list(global_pool)]
-    if shuffle:
-        for p in pools:
-            random.shuffle(p)
+
+    def source_balanced_order(pool: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        groups: Dict[str, List[Dict[str, Any]]] = {}
+        for q in pool:
+            groups.setdefault(str(q.get("question_source") or "all"), []).append(q)
+        if shuffle:
+            for group in groups.values():
+                random.shuffle(group)
+        labels = list(groups)
+        if shuffle:
+            random.shuffle(labels)
+        ordered: List[Dict[str, Any]] = []
+        while any(groups[label] for label in labels):
+            for label in labels:
+                if groups[label]:
+                    ordered.append(groups[label].pop(0))
+        return ordered
+
+    pools = [source_balanced_order(pool) for pool in pools]
 
     picked: List[Dict[str, Any]] = []
     seen = set()
@@ -170,25 +186,25 @@ def build_test_paper(
 
     answer_key: List[Dict[str, str]] = []
     for idx, q in enumerate(mcqs, start=1):
-        ans = q.get("answer_text") or q.get("answer_or_code") or "Verify from textbook"
+        ans = q.get("answer_text") or q.get("answer_or_code") or "Solution has not been generated yet."
         answer_key.append({"section": "Section A (MCQ)", "num": f"1.{idx})", "answer": ans})
 
     for sp in short_parts:
         m = sp["main"]
-        ans = m.get("answer_text") or m.get("answer_or_code") or "Refer to textbook solution"
+        ans = m.get("answer_text") or m.get("answer_or_code") or "Solution has not been generated yet."
         answer_key.append({"section": "Section B", "num": f"2.{sp['roman']})", "answer": ans})
         if sp["or_alt"]:
             o = sp["or_alt"]
-            o_ans = o.get("answer_text") or o.get("answer_or_code") or "Refer to textbook solution"
+            o_ans = o.get("answer_text") or o.get("answer_or_code") or "Solution has not been generated yet."
             answer_key.append({"section": "Section B (OR)", "num": f"2.{sp['roman']}) OR", "answer": o_ans})
 
     for li in long_items:
         m = li["main"]
-        ans = m.get("answer_text") or m.get("answer_or_code") or "Refer to textbook solution"
+        ans = m.get("answer_text") or m.get("answer_or_code") or "Solution has not been generated yet."
         answer_key.append({"section": "Section C", "num": f"Q.{li['qnum']}", "answer": ans})
         if li["or_alt"]:
             o = li["or_alt"]
-            o_ans = o.get("answer_text") or o.get("answer_or_code") or "Refer to textbook solution"
+            o_ans = o.get("answer_text") or o.get("answer_or_code") or "Solution has not been generated yet."
             answer_key.append({"section": "Section C (OR)", "num": f"Q.{li['qnum']} OR", "answer": o_ans})
 
     return {
@@ -281,6 +297,7 @@ def _parse_rich_blocks(text: str) -> List[Tuple[str, Any]]:
 
         code_buf: List[str] = []
         table_buf: List[List[str]] = []
+        in_fence = False
 
         def flush_code() -> None:
             nonlocal code_buf
@@ -304,8 +321,46 @@ def _parse_rich_blocks(text: str) -> List[Tuple[str, Any]]:
                 blocks.append(("table", {"headers": headers, "rows": norm_rows}))
             table_buf = []
 
-        for raw_line in seg_txt.splitlines():
+        clean_seg = re.sub(
+            r"(?:#{1,3}\s*(?:Answer|Solution)\b[:\s]*){2,}",
+            "### Answer\n\n",
+            seg_txt,
+            flags=re.IGNORECASE,
+        )
+        # AI-generated answers sometimes flatten a complete Markdown table to
+        # one line, separating rows with "| |". Restore those row breaks before
+        # parsing so HTML, Word, and PDF exports all render a real table.
+        normalized_seg = re.sub(r"\|\s+\|", "|\n|", clean_seg)
+        for raw_line in normalized_seg.splitlines():
             stripped = raw_line.strip()
+            inline_fence = re.fullmatch(r"```[a-zA-Z]*\s+(.*?)\s*```", stripped)
+            if inline_fence:
+                flush_table()
+                flush_code()
+                code_line = inline_fence.group(1).strip()
+                if code_line:
+                    blocks.append(("code", code_line))
+                continue
+            if stripped.startswith("```"):
+                flush_table()
+                if in_fence:
+                    flush_code()
+                    in_fence = False
+                else:
+                    flush_code()
+                    after = re.sub(r"^```[a-zA-Z]*\s*", "", stripped).strip()
+                    if after.endswith("```"):
+                        after = after[:-3].strip()
+                        if after:
+                            blocks.append(("code", after))
+                    else:
+                        in_fence = True
+                        if after:
+                            code_buf.append(after)
+                continue
+            if in_fence:
+                code_buf.append(raw_line.rstrip())
+                continue
             if not stripped:
                 flush_code()
                 flush_table()
@@ -317,12 +372,17 @@ def _parse_rich_blocks(text: str) -> List[Tuple[str, Any]]:
             flush_table()
             if stripped.startswith("###"):
                 flush_code()
-                blocks.append(("heading", stripped.lstrip("#").strip()))
+                heading_txt = stripped.lstrip("#").strip()
+                if blocks and blocks[-1] == ("heading", heading_txt):
+                    continue
+                blocks.append(("heading", heading_txt))
             elif raw_line.startswith("  ") or stripped.startswith("# "):
                 code_buf.append(raw_line.rstrip())
             else:
                 flush_code()
-                blocks.append(("text", stripped))
+                cleaned_line = re.sub(r"```\s*(?:pyhton|python|py)?", "", stripped, flags=re.IGNORECASE).strip()
+                if cleaned_line:
+                    blocks.append(("text", cleaned_line))
 
         flush_code()
         flush_table()
@@ -334,9 +394,15 @@ def _render_rich_answer_html(text: str) -> str:
     """Render headings, comparison tables, 3D SVG diagrams, code, and text into HTML."""
     blocks = _parse_rich_blocks(text)
     if not blocks:
-        return "<span class='muted'>Refer to textbook solution.</span>"
+        return "<span class='muted'>Solution has not been generated yet.</span>"
 
     out: List[str] = ["<div class='rich-sol'>"]
+    def _pdf_rich_inline(raw_txt: str) -> str:
+        safe = html.escape(_pdf_safe(raw_txt, has_unicode))
+        safe = re.sub(r"`([^`]+)`", lambda m: f"<font face='{mono_style.fontName}'>{m.group(1)}</font>", safe)
+        safe = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", safe)
+        return safe
+
     for btype, val in blocks:
         if btype == "heading":
             out.append(
@@ -371,17 +437,22 @@ def _render_rich_answer_html(text: str) -> str:
                 for row in rows
             )
             out.append(
-                "<table style='border-collapse:collapse;width:100%;margin:7px 0;font-size:13px;background:#ffffff;'>"
-                f"<thead><tr>{th_html}</tr></thead><tbody>{body_html}</tbody></table>"
+                "<div style='width:100%;overflow-x:auto;'><table style='border-collapse:collapse;width:100%;table-layout:fixed;margin:7px 0;font-size:13px;background:#ffffff;'>"
+                f"<thead><tr>{th_html}</tr></thead><tbody>{body_html}</tbody></table></div>"
             )
         elif btype == "code":
             out.append(
-                f"<pre style='background:#0f172a;color:#f0f9ff;border-radius:8px;padding:9px 11px;"
-                f"overflow-x:auto;font-family:Consolas,monospace;font-size:12.5px;line-height:1.4;margin:5px 0;'>"
-                f"{html.escape(str(val))}</pre>"
+                "<div style='border:1px solid #4f46e5;border-radius:10px;overflow:hidden;margin:7px 0;background:#0f172a;'>"
+                "<div style='background:#1e293b;color:#38bdf8;font-family:Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:4px 10px;border-bottom:1px solid #334155;'>PYTHON CODE</div>"
+                f"<pre style='background:#0f172a;color:#f0f9ff;padding:9px 11px;"
+                f"overflow-x:auto;font-family:Consolas,monospace;font-size:12.5px;line-height:1.4;margin:0;'>"
+                f"{html.escape(str(val))}</pre></div>"
             )
         else:
-            out.append(f"<div style='margin:2px 0;'>{html.escape(str(val))}</div>")
+            esc_line = html.escape(str(val))
+            esc_line = re.sub(r"`([^`]+)`", r"<code style='font-family:Consolas,monospace;background:#eef2ff;color:#4338ca;padding:1px 4px;border-radius:4px;'>\1</code>", esc_line)
+            esc_line = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", esc_line)
+            out.append(f"<div style='margin:2px 0;'>{esc_line}</div>")
     out.append("</div>")
     return "\n".join(out)
 
@@ -557,9 +628,15 @@ def _docx_set_cell_shading(cell: Any, fill_hex: str) -> None:
 def _docx_render_rich_solution(doc: Any, text: str, left_indent: float = 0.28) -> None:
     blocks = _parse_rich_blocks(text)
     if not blocks:
-        p = doc.add_paragraph("Refer to textbook solution.")
+        p = doc.add_paragraph("Solution has not been generated yet.")
         p.paragraph_format.left_indent = Inches(left_indent)
         return
+
+    def _pdf_rich_inline(raw_txt: str) -> str:
+        safe = html.escape(_pdf_safe(raw_txt, has_unicode))
+        safe = re.sub(r"`([^`]+)`", lambda m: f"<font face='{mono_style.fontName}'>{m.group(1)}</font>", safe)
+        safe = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", safe)
+        return safe
 
     for btype, val in blocks:
         if btype == "heading":
@@ -920,14 +997,24 @@ def _pdf_render_rich_solution(
 ) -> None:
     blocks = _parse_rich_blocks(text)
     if not blocks:
-        story.append(Paragraph("Refer to textbook solution.", body_style))
+        story.append(Paragraph("Solution has not been generated yet.", body_style))
         return
 
     cell_hdr_style = ParagraphStyle("TblHdr", parent=body_style, leftIndent=0, fontName=subhead_style.fontName, fontSize=8.8, leading=11.5, textColor=colors.HexColor("#0C4A6E"))
     cell_txt_style = ParagraphStyle("TblTxt", parent=body_style, leftIndent=0, fontSize=8.5, leading=11.5, textColor=colors.HexColor("#0F172A"))
+    code_hdr_style = ParagraphStyle("CodeHdr", parent=body_style, leftIndent=0, fontName=subhead_style.fontName, fontSize=7.5, leading=9.5, textColor=colors.HexColor("#38BDF8"))
+    code_box_style = ParagraphStyle("CodeBox", parent=mono_style, textColor=colors.HexColor("#F8FAFC"), leading=10.0)
+
+    def _pdf_rich_inline(raw_txt: str) -> str:
+        safe = html.escape(_pdf_safe(raw_txt, has_unicode))
+        safe = re.sub(r"`([^`]+)`", lambda m: f"<font face='{mono_style.fontName}'>{m.group(1)}</font>", safe)
+        safe = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", safe)
+        return safe
 
     for btype, val in blocks:
         if btype == "heading":
+            if str(val).strip().lower() in ("answer", "solution"):
+                continue
             story.append(Paragraph(f"<b>{html.escape(_pdf_safe(str(val), has_unicode))}</b>", subhead_style))
         elif btype == "diagram_id":
             png_bytes = render_diagram_png(str(val))
@@ -975,11 +1062,11 @@ def _pdf_render_rich_solution(
                 col_widths = [total_w / ncols] * ncols
 
             tdata = [
-                [Paragraph(html.escape(_pdf_safe(h, has_unicode)), cell_hdr_style) for h in headers]
+                [Paragraph(_pdf_rich_inline(h), cell_hdr_style) for h in headers]
             ]
             for r in rows:
                 tdata.append(
-                    [Paragraph(html.escape(_pdf_safe(c, has_unicode)), cell_txt_style) for c in r]
+                    [Paragraph(_pdf_rich_inline(c), cell_txt_style) for c in r]
                 )
             tbl = Table(tdata, colWidths=col_widths, repeatRows=1)
             tbl.setStyle(
@@ -1000,23 +1087,33 @@ def _pdf_render_rich_solution(
             story.append(Spacer(1, 5))
         elif btype == "code":
             safe_val = _pdf_safe(str(val), has_unicode)
-            tbl = Table([[Preformatted(safe_val, mono_style)]], colWidths=[6.35 * inch])
+            tbl = Table(
+                [
+                    [Paragraph("<b>PYTHON CODE</b>", code_hdr_style)],
+                    [Preformatted(safe_val, code_box_style)],
+                ],
+                colWidths=[6.35 * inch],
+            )
             tbl.setStyle(
                 TableStyle(
                     [
-                        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#CBD5E1")),
-                        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
-                        ("TOPPADDING", (0, 0), (-1, -1), 5),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                        ("LEFTPADDING", (0, 0), (-1, -1), 7),
-                        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+                        ("BOX", (0, 0), (-1, -1), 0.9, colors.HexColor("#4F46E5")),
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
+                        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#0F172A")),
+                        ("LINEBELOW", (0, 0), (-1, 0), 0.5, colors.HexColor("#334155")),
+                        ("TOPPADDING", (0, 0), (-1, 0), 3),
+                        ("BOTTOMPADDING", (0, 0), (-1, 0), 3),
+                        ("TOPPADDING", (0, 1), (-1, 1), 6),
+                        ("BOTTOMPADDING", (0, 1), (-1, 1), 6),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
                     ]
                 )
             )
             story.append(tbl)
-            story.append(Spacer(1, 3))
+            story.append(Spacer(1, 4))
         else:
-            story.append(Paragraph(html.escape(_pdf_safe(str(val), has_unicode)), body_style))
+            story.append(Paragraph(_pdf_rich_inline(str(val)), body_style))
 
 
 def _pdf_header_box(paper: Dict[str, Any], max_marks: int, time_str: str, styles: Any, font_name: str, has_unicode: bool) -> Any:
@@ -1099,6 +1196,36 @@ def _pdf_or_row(text: str, body_style: Any) -> Any:
     return row
 
 
+def _draw_branding_footer(canvas: Any, doc: Any, *, sans_f: str, bold_f: str) -> None:
+    """Render clean branded footer at the bottom of every exported PDF page."""
+    canvas.saveState()
+    left_x = 0.65 * inch
+    right_x = A4[0] - 0.65 * inch
+    line_y = 0.54 * inch
+    center_x = A4[0] / 2.0
+
+    # Soft full-width rule with centered indigo/cyan accent bar
+    canvas.setStrokeColor(colors.HexColor("#CBD5E1"))
+    canvas.setLineWidth(0.6)
+    canvas.line(left_x, line_y, right_x, line_y)
+    canvas.setStrokeColor(colors.HexColor("#4F46E5"))
+    canvas.setLineWidth(1.6)
+    canvas.line(center_x - 0.75 * inch, line_y, center_x + 0.75 * inch, line_y)
+
+    canvas.setFont(bold_f, 9.0)
+    canvas.setFillColor(colors.HexColor("#1E1B4B"))
+    canvas.drawCentredString(center_x, 0.37 * inch, "Sir Muhammad Arham")
+
+    canvas.setFont(sans_f, 8.2)
+    canvas.setFillColor(colors.HexColor("#0369A1"))
+    canvas.drawCentredString(center_x, 0.23 * inch, "Sir Wajid Group Coaching")
+
+    canvas.setFont(sans_f, 7.6)
+    canvas.setFillColor(colors.HexColor("#64748B"))
+    canvas.drawRightString(right_x, 0.29 * inch, f"Page {doc.page}")
+    canvas.restoreState()
+
+
 def export_test_to_pdf(paper: Dict[str, Any], output_path: str | Path) -> Path:
     """Export questions only: Section A on page 1, Sections B/C on page 2."""
     if SimpleDocTemplate is None:
@@ -1107,7 +1234,7 @@ def export_test_to_pdf(paper: Dict[str, Any], output_path: str | Path) -> Path:
     sans_f, bold_f, mono_f, has_u = _register_pdf_fonts()
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    pdf = SimpleDocTemplate(str(out), pagesize=A4, topMargin=0.55 * inch, bottomMargin=0.55 * inch)
+    pdf = SimpleDocTemplate(str(out), pagesize=A4, topMargin=0.48 * inch, bottomMargin=0.72 * inch)
     styles = getSampleStyleSheet()
 
     sec_style = ParagraphStyle("SecC", parent=styles["Normal"], fontName=sans_f, alignment=1, fontSize=10.5, leading=14, spaceBefore=5, spaceAfter=2)
@@ -1196,12 +1323,15 @@ def export_test_to_pdf(paper: Dict[str, Any], output_path: str | Path) -> Path:
     section_b_story = story
     available_width = A4[0] - pdf.leftMargin - pdf.rightMargin
     available_height = A4[1] - pdf.topMargin - pdf.bottomMargin
+    draw_footer = lambda canvas, doc: _draw_branding_footer(canvas, doc, sans_f=sans_f, bold_f=bold_f)
     pdf.build(
         [
             KeepInFrame(available_width, available_height, section_a_story, mode="shrink"),
             PageBreak(),
             KeepInFrame(available_width, available_height, section_b_story, mode="shrink"),
-        ]
+        ],
+        onFirstPage=draw_footer,
+        onLaterPages=draw_footer,
     )
     return out
 
@@ -1219,7 +1349,7 @@ def export_question_bank_to_pdf(
     sans_f, bold_f, mono_f, has_u = _register_pdf_fonts()
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    pdf = SimpleDocTemplate(str(out), pagesize=A4, topMargin=0.6 * inch, bottomMargin=0.6 * inch)
+    pdf = SimpleDocTemplate(str(out), pagesize=A4, topMargin=0.55 * inch, bottomMargin=0.74 * inch)
     styles = getSampleStyleSheet()
 
     h1_style = ParagraphStyle("H1X", parent=styles["Heading1"], fontName=bold_f, textColor=colors.HexColor("#0C4A6E"), fontSize=14, spaceAfter=4)
@@ -1265,5 +1395,99 @@ def export_question_bank_to_pdf(
                 _pdf_render_rich_solution(story, q["answer_text"], indent_style, sub_style, mono_style, diag_lbl, has_u)
             story.append(Spacer(1, 4))
 
-    pdf.build(story)
+    draw_footer = lambda canvas, doc: _draw_branding_footer(canvas, doc, sans_f=sans_f, bold_f=bold_f)
+    pdf.build(story, onFirstPage=draw_footer, onLaterPages=draw_footer)
+    return out
+
+
+def export_model_paper_solutions_to_pdf(
+    questions: List[Dict[str, Any]], output_path: str | Path
+) -> Path:
+    """Export model-paper answers with the requested author credit on every page."""
+    if SimpleDocTemplate is None:
+        raise RuntimeError("reportlab is required to export PDF documents.")
+
+    sans_f, bold_f, mono_f, has_u = _register_pdf_fonts()
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pdf = SimpleDocTemplate(
+        str(out), pagesize=A4, topMargin=0.55 * inch, bottomMargin=0.72 * inch,
+        leftMargin=0.65 * inch, rightMargin=0.65 * inch,
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "ModelSolutionsTitle", parent=styles["Title"], fontName=bold_f,
+        fontSize=17, leading=21, textColor=colors.HexColor("#0C4A6E"),
+        alignment=1, spaceAfter=12,
+    )
+    section_style = ParagraphStyle(
+        "ModelSolutionsSection", parent=styles["Heading2"], fontName=bold_f,
+        fontSize=12, leading=15, textColor=colors.HexColor("#0284C7"),
+        spaceBefore=10, spaceAfter=6,
+    )
+    body_style = ParagraphStyle(
+        "ModelSolutionsBody", parent=styles["Normal"], fontName=sans_f,
+        fontSize=9.6, leading=13.5, textColor=colors.HexColor("#0F172A"), spaceAfter=4,
+    )
+    indent_style = ParagraphStyle(
+        "ModelSolutionsIndent", parent=body_style, leftIndent=16,
+        fontSize=9.1, leading=12.5, textColor=colors.HexColor("#334155"), spaceAfter=3,
+    )
+    subhead_style = ParagraphStyle(
+        "ModelSolutionsSubhead", parent=indent_style, fontName=bold_f,
+        textColor=colors.HexColor("#4338CA"), spaceBefore=4, spaceAfter=3,
+    )
+    diag_label_style = ParagraphStyle(
+        "ModelSolutionsDiagramLabel", parent=subhead_style, fontSize=8.8,
+        textColor=colors.HexColor("#0369A1"),
+    )
+    mono_style = ParagraphStyle(
+        "ModelSolutionsCode", parent=styles["Code"], fontName=mono_f,
+        fontSize=7.4, leading=9.2, textColor=colors.HexColor("#0F172A"),
+    )
+
+    story: List[Any] = [
+        Paragraph("Class XI Computer Science — Model Paper Solutions", title_style),
+        Paragraph(
+            "MCQs show the single correct choice. Short answers use concise explanations, "
+            "and long answers include structured headings and diagrams where required.",
+            body_style,
+        ),
+        Spacer(1, 5),
+    ]
+    groups = (
+        ("MCQ", "Section A — Multiple Choice Questions"),
+        ("Short", "Section B — Short Questions"),
+        ("Long", "Section C — Long Questions (10 Marks)"),
+    )
+    for qtype, heading in groups:
+        subset = [q for q in questions if q.get("question_type") == qtype]
+        if not subset:
+            continue
+        story.append(Paragraph(html.escape(_pdf_safe(heading, has_u)), section_style))
+        for index, question in enumerate(subset, start=1):
+            qtext = html.escape(_pdf_safe(str(question.get("question_text") or ""), has_u))
+            mark = int(question.get("marks") or (1 if qtype == "MCQ" else 10 if qtype == "Long" else 3))
+            story.append(Paragraph(f"<b>{index}. ({mark} mark{'s' if mark != 1 else ''})</b> {qtext}", body_style))
+            if qtype == "MCQ" and question.get("options"):
+                for option_index, option in enumerate(question["options"]):
+                    story.append(Paragraph(
+                        f"({chr(97 + option_index)}) {html.escape(_pdf_safe(str(option), has_u))}",
+                        indent_style,
+                    ))
+            story.append(Paragraph("<b>Solution:</b>", diag_label_style))
+            _pdf_render_rich_solution(
+                story,
+                str(question.get("answer_text") or ""),
+                indent_style,
+                subhead_style,
+                mono_style,
+                diag_label_style,
+                has_u,
+            )
+            story.append(Spacer(1, 5))
+
+    draw_footer = lambda canvas, doc: _draw_branding_footer(canvas, doc, sans_f=sans_f, bold_f=bold_f)
+
+    pdf.build(story, onFirstPage=draw_footer, onLaterPages=draw_footer)
     return out

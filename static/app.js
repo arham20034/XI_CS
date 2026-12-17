@@ -1,5 +1,11 @@
+/* =========================================================================
+   Class XI CS Organiser — Frontend Application & Visual Redesign Helpers
+   Preserves all existing API calls, state, auth, RBAC, and DOM IDs.
+   ========================================================================= */
+
 const state = {
-  view: "practice",
+  view: "",
+  serverless: false,
   user: null,
   permissions: {},
   permissionSchema: [],
@@ -16,7 +22,179 @@ const state = {
   sourcesConfig: null,
   mfaChallengeToken: "",
   adminMfaVerified: false,
+  newBiekCount: 0,
+  testPapers: [],
+  activeTestPaperIndex: 0,
 };
+
+/* ---- Visual Helpers: Quotes, Theme, Study Stats, Toasts & Syntax Highlight ---- */
+const MOTIVATIONAL_QUOTES = [
+  "Code is like humour. When you have to explain it, it's bad.",
+  "First, solve the problem. Then, write the code.",
+  "Small progress every day adds up to big results.",
+  "Practice doesn't make perfect, perfect practice makes perfect.",
+  "Don't watch the clock; do what it does. Keep going.",
+  "Every expert was once a beginner.",
+  "Learning to code is learning to think.",
+];
+
+const STUDY_STATS_KEY = "xi_study_stats_v1";
+
+function getStudyStats() {
+  const today = new Date().toISOString().slice(0, 10);
+  const defaults = {
+    practisedIds: [],
+    testsTaken: 0,
+    visitedChapters: [],
+    lastDate: today,
+    streak: 1,
+  };
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STUDY_STATS_KEY) || "null");
+    if (!parsed || typeof parsed !== "object") return defaults;
+    const merged = { ...defaults, ...parsed };
+    if (!Array.isArray(merged.practisedIds)) merged.practisedIds = [];
+    if (!Array.isArray(merged.visitedChapters)) merged.visitedChapters = [];
+    if (merged.lastDate !== today) {
+      const prev = new Date(merged.lastDate);
+      const curr = new Date(today);
+      const diffDays = Math.round((curr - prev) / 86400000);
+      merged.streak = diffDays === 1 ? (Number(merged.streak) || 1) + 1 : 1;
+      merged.lastDate = today;
+      localStorage.setItem(STUDY_STATS_KEY, JSON.stringify(merged));
+    }
+    return merged;
+  } catch {
+    return defaults;
+  }
+}
+
+function saveStudyStats(stats) {
+  try {
+    localStorage.setItem(STUDY_STATS_KEY, JSON.stringify(stats));
+  } catch {}
+}
+
+function recordQuestionPractised(qid, chapterNumber) {
+  const stats = getStudyStats();
+  const key = String(qid);
+  if (!stats.practisedIds.includes(key)) {
+    stats.practisedIds.push(key);
+  }
+  if (chapterNumber && !stats.visitedChapters.includes(Number(chapterNumber))) {
+    stats.visitedChapters.push(Number(chapterNumber));
+  }
+  saveStudyStats(stats);
+}
+
+function recordChapterVisited(chapterNumber) {
+  if (!chapterNumber) return;
+  const stats = getStudyStats();
+  const num = Number(chapterNumber);
+  if (!stats.visitedChapters.includes(num)) {
+    stats.visitedChapters.push(num);
+    saveStudyStats(stats);
+  }
+}
+
+function recordTestTaken() {
+  const stats = getStudyStats();
+  stats.testsTaken = (Number(stats.testsTaken) || 0) + 1;
+  saveStudyStats(stats);
+}
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  try {
+    localStorage.setItem("xi_theme", isDark ? "dark" : "light");
+  } catch {}
+  const moon = document.querySelector("#btn-theme-toggle .theme-icon-moon");
+  const sun = document.querySelector("#btn-theme-toggle .theme-icon-sun");
+  if (moon && sun) {
+    moon.classList.toggle("hidden", isDark);
+    sun.classList.toggle("hidden", !isDark);
+  }
+}
+
+function initThemeToggle() {
+  const initial = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  applyTheme(initial);
+  const btn = document.getElementById("btn-theme-toggle");
+  if (btn) {
+    btn.onclick = () => {
+      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(current === "dark" ? "light" : "dark");
+    };
+  }
+}
+
+function initLoginQuoteRotator() {
+  const quoteEl = document.getElementById("login-quote-text");
+  const cardEl = document.getElementById("login-quote-card");
+  if (!quoteEl || !cardEl) return;
+  let index = 0;
+  setInterval(() => {
+    cardEl.classList.add("is-fading");
+    setTimeout(() => {
+      index = (index + 1) % MOTIVATIONAL_QUOTES.length;
+      quoteEl.textContent = `"${MOTIVATIONAL_QUOTES[index]}"`;
+      cardEl.classList.remove("is-fading");
+    }, 320);
+  }, 6000);
+}
+
+function showToast(message, variant = "success") {
+  const stack = document.getElementById("toast-container");
+  if (!stack) return;
+  const toast = document.createElement("div");
+  toast.className = `app-toast toast-${variant}`;
+  toast.innerHTML = `
+    <span>${esc(message)}</span>
+    <button class="btn btn-sm" type="button" aria-label="Dismiss notification">OK</button>
+  `;
+  toast.querySelector("button").onclick = () => toast.remove();
+  stack.appendChild(toast);
+  setTimeout(() => {
+    if (toast.parentElement) toast.remove();
+  }, 4500);
+}
+
+function renderSkeletonCards(container, count = 3) {
+  if (!container) return;
+  container.innerHTML = Array.from({ length: count })
+    .map(
+      () => `
+      <div class="skeleton-card" aria-hidden="true">
+        <div class="skeleton-line w-40"></div>
+        <div class="skeleton-line w-90"></div>
+        <div class="skeleton-line w-75"></div>
+      </div>`
+    )
+    .join("");
+}
+
+function wrapCodeBoxHtml(codeText, langLabel = "Python Code", extraClass = "") {
+  const cleanCode = String(codeText || "")
+    .replace(/^\s*```[a-zA-Z]*\s*\r?\n?/, "")
+    .replace(/\r?\n?\s*```\s*$/, "");
+  const cls = ["code-box", extraClass].filter(Boolean).join(" ");
+  return `<div class="${cls}"><div class="code-box-head"><span>${esc(langLabel)}</span></div><pre class="code-block">${highlightPythonCode(cleanCode)}</pre></div>`;
+}
+
+function highlightPythonCode(rawCode) {
+  const escaped = esc(rawCode || "");
+  const tokenRe = /(#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:def|class|if|elif|else|for|while|break|continue|pass|return|import|from|as|in|is|not|and|or|True|False|None|try|except|finally|with)\b|\b(?:print|input|range|len|int|float|str|list|dict|set|tuple|sum|min|max|abs|type)\b|\b\d+(?:\.\d+)?\b)/g;
+  return escaped.replace(tokenRe, (tok) => {
+    if (tok.startsWith("#")) return `<span class="tok-cmt">${tok}</span>`;
+    if (tok.startsWith('"') || tok.startsWith("'")) return `<span class="tok-str">${tok}</span>`;
+    if (/^\d/.test(tok)) return `<span class="tok-num">${tok}</span>`;
+    if (/^(print|input|range|len|int|float|str|list|dict|set|tuple|sum|min|max|abs|type)$/.test(tok)) {
+      return `<span class="tok-fn">${tok}</span>`;
+    }
+    return `<span class="tok-kw">${tok}</span>`;
+  });
+}
 
 function isAdmin() {
   return Boolean(state.user && state.user.role === "admin");
@@ -112,8 +290,25 @@ function logicCircuitSvg(id) {
     </g></svg>`;
 }
 
-function formatRichAnswerHtml(text, fallback = "Refer to textbook solution.") {
-  const raw = (text || "").trim();
+function formatInlineRichText(text) {
+  let out = esc(text || "");
+  out = out.replace(/`([^`]+)`/g, (_, code) => `<code class="inline-code">${code}</code>`);
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  return out;
+}
+
+function formatRichAnswerHtml(text, fallback = "", options = {}) {
+  const rawInput = (text || "").trim();
+  if (!rawInput) return `<div class="muted">${esc(fallback)}</div>`;
+
+  // Normalize repeated wrapper headings (e.g. "### Answer ### Answer ...") and typos in fences
+  let raw = rawInput
+    .replace(/(?:#{1,3}\s*(?:Answer|Solution)\b[:\s]*){2,}/gi, "### Answer\n\n")
+    .replace(/```\s*(?:pyhton|py|python)\b/gi, "```python");
+
+  if (options.stripWrapperHeading) {
+    raw = raw.replace(/^\s*#{1,3}\s*(?:Answer|Solution|Program|Comparison)\b[:\s]*(?:\r?\n|$)/i, "").trim();
+  }
   if (!raw) return `<div class="muted">${esc(fallback)}</div>`;
 
   const blocks = [];
@@ -152,11 +347,18 @@ function formatRichAnswerHtml(text, fallback = "Refer to textbook solution.") {
       continue;
     }
     let codeBuf = [];
+    let codeLang = "Python Code";
     let tblBuf = [];
     const flushCode = () => {
       if (codeBuf.length) {
-        blocks.push(["code", codeBuf.join("\n")]);
+        const nonblank = codeBuf.filter((line) => line.trim());
+        const escapedLineBreaks = nonblank.length > 1 && nonblank.every((line) => /\\\s*$/.test(line));
+        const code = escapedLineBreaks
+          ? codeBuf.map((line) => line.replace(/\\\s*$/, ""))
+          : codeBuf;
+        blocks.push(["code", { code: code.join("\n"), lang: codeLang }]);
         codeBuf = [];
+        codeLang = "Python Code";
       }
     };
     const flushTbl = () => {
@@ -174,8 +376,47 @@ function formatRichAnswerHtml(text, fallback = "Refer to textbook solution.") {
       tblBuf = [];
     };
 
-    for (const line of stxt.split(/\r?\n/)) {
+    let inFencedCode = false;
+    const normalizedLines = stxt.replace(/\|\s+\|/g, "|\n|").split(/\r?\n/);
+    for (const line of normalizedLines) {
       const tr = line.trim();
+      const singleLineFence = tr.match(/^```([a-zA-Z]*)\s+(.*?)\s*```$/);
+      if (singleLineFence) {
+        flushCode();
+        flushTbl();
+        const langTag = (singleLineFence[1] || "").trim().toLowerCase();
+        const label = !langTag || langTag.startsWith("py") ? "Python Code" : `${langTag.toUpperCase()} Code`;
+        if (singleLineFence[2].trim()) {
+          blocks.push(["code", { code: singleLineFence[2].trim(), lang: label }]);
+        }
+        continue;
+      }
+      if (tr.startsWith("```")) {
+        flushTbl();
+        if (inFencedCode) {
+          flushCode();
+          inFencedCode = false;
+        } else {
+          flushCode();
+          const mOpen = tr.match(/^```([a-zA-Z]*)\s*(.*)$/);
+          const langTag = ((mOpen && mOpen[1]) || "").trim().toLowerCase();
+          codeLang = !langTag || langTag.startsWith("py") ? "Python Code" : `${langTag.toUpperCase()} Code`;
+          const trailing = (mOpen && mOpen[2]) ? mOpen[2].trim() : "";
+          if (trailing.endsWith("```")) {
+            const single = trailing.slice(0, -3).trim();
+            if (single) blocks.push(["code", { code: single, lang: codeLang }]);
+            codeLang = "Python Code";
+          } else {
+            inFencedCode = true;
+            if (trailing) codeBuf.push(trailing);
+          }
+        }
+        continue;
+      }
+      if (inFencedCode) {
+        codeBuf.push(line.replace(/\s+$/, ""));
+        continue;
+      }
       if (!tr) {
         flushCode();
         flushTbl();
@@ -189,14 +430,21 @@ function formatRichAnswerHtml(text, fallback = "Refer to textbook solution.") {
       flushTbl();
       if (tr.startsWith("###")) {
         flushCode();
-        blocks.push(["heading", tr.replace(/^#+\s*/, "")]);
+        const headingTxt = tr.replace(/^#+\s*/, "").trim();
+        const last = blocks[blocks.length - 1];
+        if (last && last[0] === "heading" && String(last[1]).toLowerCase() === headingTxt.toLowerCase()) {
+          continue;
+        }
+        blocks.push(["heading", headingTxt]);
       } else if (line.startsWith("  ") || tr.startsWith("# ")) {
         codeBuf.push(line.replace(/\s+$/, ""));
       } else {
         flushCode();
-        blocks.push(["text", tr]);
+        const cleanLine = tr.replace(/```\s*(?:pyhton|python|py)?/gi, "").trim();
+        if (cleanLine) blocks.push(["text", cleanLine]);
       }
     }
+    if (inFencedCode) flushCode();
     flushCode();
     flushTbl();
   }
@@ -205,8 +453,6 @@ function formatRichAnswerHtml(text, fallback = "Refer to textbook solution.") {
     .map(([t, v]) => {
       if (t === "heading") return `<div class="rich-sol-h">${esc(v)}</div>`;
       if (t === "diagram_id") {
-        const circuitSvg = logicCircuitSvg(v);
-        if (circuitSvg) return `<div class="diagram-card circuit-svg">${circuitSvg}</div>`;
         return `<div class="diagram-card"><img src="/api/diagram/${encodeURIComponent(v)}.svg" alt="3D Logic / Concept Diagram" class="diagram-img" loading="lazy" /></div>`;
       }
       if (t === "diagram") {
@@ -215,10 +461,14 @@ function formatRichAnswerHtml(text, fallback = "Refer to textbook solution.") {
       if (t === "table") {
         const th = v.headers.map((h) => `<th>${esc(h)}</th>`).join("");
         const tb = v.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
-        return `<table class="cmp-table"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
+        return `<div class="cmp-table-wrap"><table class="cmp-table"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`;
       }
-      if (t === "code") return `<pre class="code-block">${esc(v)}</pre>`;
-      return `<div class="rich-sol-line">${esc(v)}</div>`;
+      if (t === "code") {
+        const codeTxt = typeof v === "string" ? v : v.code;
+        const langLbl = typeof v === "string" ? "Python Code" : (v.lang || "Python Code");
+        return wrapCodeBoxHtml(codeTxt, langLbl);
+      }
+      return `<div class="rich-sol-line">${formatInlineRichText(v)}</div>`;
     })
     .join("")}</div>`;
 }
@@ -242,7 +492,7 @@ function showDownloadToast(url, filename, barId = "") {
   box.innerHTML = `
     <div>
       <strong>Ready: ${esc(filename)}</strong>
-      <div class="muted" style="font-size:13px;">File prepared. <a href="${esc(url)}" download="${esc(filename)}" target="_blank" style="color:#0284c7;font-weight:700;">Click here to download</a></div>
+      <div class="muted" style="font-size:13px;">File prepared. <a href="${esc(url)}" download="${esc(filename)}" target="_blank" style="color:var(--primary);font-weight:700;">Click here to download</a></div>
     </div>
     <button class="btn btn-sm" onclick="this.parentElement.remove()">Close</button>
   `;
@@ -263,13 +513,13 @@ async function downloadFileFromPost(url, payload, fallbackName, barId = "") {
     const data = await res.json().catch(() => null);
     hideProgress();
     if (!res.ok || !data || !data.ok || !data.url) {
-      alert((data && data.error) || "Export failed. Please try again.");
+      showToast((data && data.error) || "Export failed. Please try again.", "error");
       return;
     }
     const fname = data.filename || fallbackName;
     showDownloadToast(data.url, fname, barId);
+    showToast(`Export ready: ${fname}`, "success");
 
-    // Trigger file download cleanly across Chrome, Firefox, Edge, and VS Code Simple Browser
     let iframe = document.getElementById("hidden-download-frame");
     if (!iframe) {
       iframe = document.createElement("iframe");
@@ -280,7 +530,7 @@ async function downloadFileFromPost(url, payload, fallbackName, barId = "") {
     iframe.src = data.url;
   } catch (err) {
     hideProgress();
-    alert(`Export error: ${err.message || err}`);
+    showToast(`Export error: ${err.message || err}`, "error");
   }
 }
 
@@ -289,11 +539,48 @@ async function downloadFileFromPost(url, payload, fallbackName, barId = "") {
 // =====================================================================
 function showLoginScreen() {
   state.user = null;
+  state.view = "";
   document.getElementById("login-screen").classList.remove("hidden");
   document.getElementById("app-shell").classList.add("hidden");
   document.getElementById("login-step-credentials").classList.remove("hidden");
   document.getElementById("login-step-mfa").classList.add("hidden");
   document.getElementById("login-error").classList.add("hidden");
+  const succ = document.getElementById("login-success");
+  if (succ) succ.classList.add("hidden");
+  if (typeof setAuthMode === "function") setAuthMode("signin", true);
+}
+
+function setAuthMode(mode = "signin", keepFeedback = false) {
+  const loginForm = document.getElementById("login-form");
+  const signupForm = document.getElementById("signup-form");
+  const resetForm = document.getElementById("student-reset-form");
+  const tabSignin = document.getElementById("auth-tab-signin");
+  const tabSignup = document.getElementById("auth-tab-signup");
+  if (!loginForm || !signupForm || !resetForm) return;
+
+  loginForm.classList.toggle("hidden", mode !== "signin");
+  signupForm.classList.toggle("hidden", mode !== "signup");
+  resetForm.classList.toggle("hidden", mode !== "reset");
+
+  if (tabSignin) {
+    tabSignin.classList.toggle("active", mode !== "signup");
+    tabSignin.setAttribute("aria-selected", String(mode !== "signup"));
+  }
+  if (tabSignup) {
+    tabSignup.classList.toggle("active", mode === "signup");
+    tabSignup.setAttribute("aria-selected", String(mode === "signup"));
+  }
+
+  if (mode === "signin") {
+    document.getElementById("login-step-credentials").classList.remove("hidden");
+    document.getElementById("login-step-mfa").classList.add("hidden");
+  }
+  if (!keepFeedback) {
+    const err = document.getElementById("login-error");
+    const succ = document.getElementById("login-success");
+    if (err) err.classList.add("hidden");
+    if (succ) succ.classList.add("hidden");
+  }
 }
 
 function showAppShell() {
@@ -306,34 +593,40 @@ function applyAccessControls() {
   document.querySelectorAll(".admin-only").forEach((el) => {
     el.classList.toggle("hidden", !admin);
   });
+  document.querySelectorAll(".student-only").forEach((el) => {
+    el.classList.toggle("hidden", admin);
+  });
 
   const badge = document.getElementById("auth-user-badge");
+  const avatar = document.getElementById("auth-user-avatar");
   if (badge && state.user) {
-    badge.textContent = admin ? `Admin: ${state.user.username}` : `Student: ${state.user.username}`;
+    badge.textContent = admin
+      ? `Admin: ${state.user.username}`
+      : state.user.center_name
+        ? `${state.user.username} • ${state.user.center_name}`
+        : `Student: ${state.user.username}`;
+    if (avatar) {
+      avatar.textContent = (state.user.username || (admin ? "A" : "S")).charAt(0).toUpperCase();
+    }
   }
 
   // Sidebar & Tab Visibility
   document.getElementById("nav-announcements").classList.toggle("hidden", !canTab("announcements"));
   document.getElementById("nav-practice").classList.toggle("hidden", !canTab("practice"));
   document.getElementById("nav-test").classList.toggle("hidden", !canTab("test"));
+  document.getElementById("nav-model-solutions").classList.toggle("hidden", !canTab("model_solutions"));
+  document.getElementById("btn-model-solutions-pdf").classList.toggle("hidden", !canFeature("model_solutions", "download_pdf"));
+  document.getElementById("btn-generate-more").classList.toggle("hidden", !canFeature("practice", "add_questions"));
   document.getElementById("sidebar-chapters-section").classList.toggle("hidden", !canTab("chapters"));
 
-  // Practice Upload PDF & Imports & Add Question buttons
-  const canUpload = canFeature("practice", "upload_pdf");
-  document.getElementById("btn-upload-practice-pdf").classList.toggle("hidden", !canUpload);
-  document.getElementById("btn-practice-imports").classList.toggle("hidden", !canUpload);
-  if (!canUpload) {
-    document.getElementById("practice-imports-panel").classList.add("hidden");
-    document.getElementById("prac-upload-result").classList.add("hidden");
-  }
+  // Practice question entry
   document.getElementById("btn-add-practice").classList.toggle("hidden", !canFeature("practice", "add_questions"));
 
   // Chapter Controls
   document.getElementById("btn-ch-bookmark").classList.toggle("hidden", !admin);
   document.getElementById("btn-ch-toggle-sols").classList.toggle("hidden", !canFeature("chapters", "view_solutions"));
-  const canChExp = canFeature("chapters", "export_files");
-  document.getElementById("btn-ch-export-docx").classList.toggle("hidden", !canChExp);
-  document.getElementById("btn-ch-export-pdf").classList.toggle("hidden", !canChExp);
+  document.getElementById("btn-ch-export-docx").classList.toggle("hidden", !admin);
+  document.getElementById("btn-ch-export-pdf").classList.toggle("hidden", !canFeature("chapters", "export_pdf"));
 
   // Test Controls (Answer Key tab & Exports)
   const keyTabBtn = document.querySelector(".tab-btn[data-testtab='key']");
@@ -352,20 +645,23 @@ function applyAccessControls() {
 }
 
 function firstAllowedView() {
-  if (isAdmin()) return state.view || "practice";
-  const candidates = ["announcements", "practice", "test", "chapters"];
+  if (isAdmin()) return state.view || "admin";
+  if (!state.view) return "dashboard";
+  if (state.view === "dashboard") return "dashboard";
+  const candidates = ["dashboard", "announcements", "practice", "test", "model_solutions", "chapters"];
   if (state.view === "chapter" && canTab("chapters")) return "chapter";
   if (canTab(state.view)) return state.view;
   for (const c of candidates) {
+    if (c === "dashboard") return "dashboard";
     if (canTab(c)) {
       if (c === "chapters" && state.chapters.length) {
         state.currentChapterId = state.chapters[0].id;
         return "chapter";
       }
-      return c;
+      return c === "model_solutions" ? "model-solutions" : c;
     }
   }
-  return "announcements";
+  return "dashboard";
 }
 
 async function bootstrap() {
@@ -385,6 +681,7 @@ async function bootstrap() {
   state.permissions = data.permissions || state.permissions;
   state.permissionSchema = data.permission_schema || state.permissionSchema;
   state.chapters = data.chapters || [];
+  state.serverless = !!data.serverless;
 
   try {
     const ptData = await api("/api/practice/topics");
@@ -423,7 +720,8 @@ async function bootstrap() {
     document.getElementById("daily-status-line").textContent = "Sindh Textbook Board (New Book) • Student View";
   }
 
-  renderSidebar(data.new_biek_count || 0, data.announcements_count || 0);
+  state.newBiekCount = Number(data.new_biek_count || 0);
+  renderSidebar(state.newBiekCount, data.announcements_count || 0);
   populateChapterSelectsAndTestTopics();
   applyAccessControls();
 
@@ -461,10 +759,17 @@ function renderSidebar(newBiekCount, annCount = 0) {
     }
   }
 
+  const progressBadge = document.getElementById("badge-chapters-progress");
+  if (progressBadge) {
+    const stats = getStudyStats();
+    const visited = state.chapters.filter((c) => stats.visitedChapters.includes(Number(c.chapter_number))).length;
+    progressBadge.textContent = `${visited}/${state.chapters.length || 6}`;
+  }
+
   const chBox = document.getElementById("sidebar-chapters");
   chBox.innerHTML = "";
   if (!state.chapters.length) {
-    chBox.innerHTML = `<p class="muted" style="padding:8px;">No chapters loaded yet.</p>`;
+    chBox.innerHTML = `<p class="muted" style="padding:8px;color:rgba(255,255,255,0.65);">No chapters loaded yet.</p>`;
     return;
   }
   state.chapters.forEach((ch) => {
@@ -475,7 +780,15 @@ function renderSidebar(newBiekCount, annCount = 0) {
     }
     const star = ch.is_bookmarked && isAdmin() ? "★ " : "";
     const count = ch.exercise_count ?? ch.question_count ?? 0;
-    btn.innerHTML = `<span>${esc(star + ch.chapter_number + ". " + ch.title)}</span><span class="pill">${count}</span>`;
+    btn.title = `${ch.chapter_number}. ${ch.title}`;
+    btn.innerHTML = `
+      <span class="sb-btn-main">
+        <span class="sb-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        </span>
+        <span class="sb-label">${esc(star + ch.chapter_number + ". " + ch.title)}</span>
+      </span>
+      <span class="pill">${count}</span>`;
     btn.onclick = () => {
       state.currentChapterId = ch.id;
       switchView("chapter");
@@ -533,7 +846,8 @@ function switchView(viewName) {
   if (!isAdmin()) {
     if (viewName === "biek" || viewName === "admin") viewName = firstAllowedView();
     if (viewName === "chapter" && !canTab("chapters")) viewName = firstAllowedView();
-    if (["announcements", "practice", "test"].includes(viewName) && !canTab(viewName)) {
+    const permissionTab = viewName === "model-solutions" ? "model_solutions" : viewName;
+    if (["announcements", "practice", "test", "model-solutions"].includes(viewName) && !canTab(permissionTab)) {
       viewName = firstAllowedView();
     }
   }
@@ -550,16 +864,224 @@ function switchView(viewName) {
     btn.classList.toggle("active", viewName === "chapter" && ch && ch.id === state.currentChapterId);
   });
 
+  if (viewName === "dashboard") loadDashboardView();
   if (viewName === "announcements") loadAnnouncementsView();
   if (viewName === "practice") loadPracticeView();
   if (viewName === "biek" && isAdmin()) loadBiekView();
   if (viewName === "admin" && isAdmin()) loadAdminView();
+  if (viewName === "model-solutions") loadModelSolutionsView();
   if (viewName === "chapter") loadChapterView(state.currentChapterId);
 }
 
 // =====================================================================
-// Practise Questions (Chapters -> Topics -> Theory & Coding)
+// SECTION 3: STUDENT DASHBOARD (HOME)
 // =====================================================================
+function getChapterIconSvg(chNum) {
+  const icons = {
+    1: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>`,
+    2: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></svg>`,
+    3: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+    4: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>`,
+    5: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`,
+    6: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>`,
+  };
+  return icons[Number(chNum)] || icons[1];
+}
+
+function loadDashboardView() {
+  const hr = new Date().getHours();
+  const timeWord = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  const uname = state.user?.username ? state.user.username.charAt(0).toUpperCase() + state.user.username.slice(1) : "Student";
+  document.getElementById("dash-greeting").textContent = `${timeWord}, ${uname}`;
+
+  const dayIndex = Math.floor(Date.now() / 86400000) % MOTIVATIONAL_QUOTES.length;
+  document.getElementById("dash-quote").textContent = `"${MOTIVATIONAL_QUOTES[dayIndex]}"`;
+
+  const stats = getStudyStats();
+  let totalQuestions = 0;
+  const countsByChapter = {};
+  (state.practiceChapters || []).forEach((pch) => {
+    let tCount = 0;
+    let cCount = 0;
+    (pch.topics || []).forEach((t) => {
+      tCount += Number(t.theory_count || 0);
+      cCount += Number(t.coding_count || 0);
+    });
+    totalQuestions += tCount + cCount;
+    countsByChapter[Number(pch.chapter_number)] = { theory: tCount, coding: cCount, total: tCount + cCount };
+  });
+
+  const totalChapters = state.chapters.length || state.practiceChapters.length || 6;
+  const completedChapters = state.chapters.filter((ch) =>
+    stats.visitedChapters.includes(Number(ch.chapter_number))
+  ).length;
+
+  document.getElementById("stat-practised").textContent = String(stats.practisedIds.length);
+  document.getElementById("stat-practised-sub").textContent = `Out of ${totalQuestions} practice questions`;
+  document.getElementById("stat-tests").textContent = String(stats.testsTaken);
+  document.getElementById("stat-chapters").textContent = `${completedChapters} / ${totalChapters}`;
+  document.getElementById("stat-streak").textContent = `${stats.streak} day${stats.streak === 1 ? "" : "s"}`;
+
+  // Respect Student RBAC on quick action buttons
+  document.getElementById("dash-act-test").classList.toggle("hidden", !canTab("test"));
+  document.getElementById("dash-act-mcq").classList.toggle("hidden", !canTab("practice"));
+  const modelBtn = document.getElementById("dash-act-model");
+  modelBtn.classList.toggle("hidden", !canTab("model_solutions") && !canTab("announcements"));
+  if (!canTab("model_solutions") && canTab("announcements")) {
+    modelBtn.querySelector("span").textContent = "Announcements";
+  } else {
+    modelBtn.querySelector("span").textContent = "Model Papers";
+  }
+
+  const grid = document.getElementById("dash-chapters-grid");
+  const chapterList = state.chapters.length
+    ? state.chapters
+    : (state.practiceChapters || []).map((c) => ({
+        id: c.chapter_id,
+        chapter_number: c.chapter_number,
+        title: c.chapter_title,
+        exercise_count: 0,
+      }));
+
+  if (!chapterList.length) {
+    grid.innerHTML = `<div class="card muted">Chapters are loading or not available yet.</div>`;
+    return;
+  }
+
+  grid.innerHTML = "";
+  chapterList.forEach((ch) => {
+    const num = Number(ch.chapter_number);
+    const counts = countsByChapter[num] || { theory: 0, coding: 0, total: Number(ch.exercise_count || 0) };
+    const isVisited = stats.visitedChapters.includes(num);
+    const pct = isVisited ? 100 : counts.total > 0 ? 15 : 0;
+
+    const card = document.createElement("article");
+    card.className = "chapter-dash-card";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.innerHTML = `
+      <div class="chapter-card-top">
+        <span class="chapter-num-badge">Unit ${num}</span>
+        <span class="chapter-icon-box" aria-hidden="true">${getChapterIconSvg(num)}</span>
+      </div>
+      <h4 class="chapter-dash-title">${esc(ch.title)}</h4>
+      <div class="chapter-counts-row">
+        <span class="pill pill-theory">${counts.theory} Theory</span>
+        <span class="pill pill-coding">${counts.coding} Coding</span>
+      </div>
+      <div class="chapter-progress-wrap">
+        <div class="chapter-progress-label">
+          <span>${isVisited ? "Reviewed" : "Ready to study"}</span>
+          <span>${counts.total} Qs</span>
+        </div>
+        <div class="chapter-progress-bar">
+          <div class="chapter-progress-fill" style="width: ${pct}%;"></div>
+        </div>
+      </div>
+    `;
+    const openTarget = () => {
+      if (canTab("chapters") && ch.id) {
+        state.currentChapterId = ch.id;
+        switchView("chapter");
+      } else if (canTab("practice")) {
+        state.practiceChapterNum = num;
+        state.practiceTopic = "";
+        switchView("practice");
+      }
+    };
+    card.onclick = openTarget;
+    card.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openTarget();
+      }
+    };
+    grid.appendChild(card);
+  });
+}
+
+// =====================================================================
+// Model Paper Solutions & Practise Questions
+// =====================================================================
+async function loadModelSolutionsView() {
+  const status = document.getElementById("model-solutions-status");
+  const list = document.getElementById("model-solutions-list");
+  status.textContent = "Loading model-paper solutions…";
+  renderSkeletonCards(list, 3);
+  const data = await api("/api/model-solutions");
+  if (!data.ok) {
+    status.textContent = data.error || "Could not load model-paper solutions.";
+    list.innerHTML = "";
+    return;
+  }
+  list.innerHTML = "";
+  const questions = data.questions || [];
+  status.textContent = `${questions.length} model-paper questions with solutions.`;
+  if (!questions.length) {
+    list.innerHTML = '<div class="card muted">No model-paper solutions are available yet.</div>';
+    return;
+  }
+
+  const groups = [
+    ["MCQ", "Multiple Choice Questions"],
+    ["Short", "Short Questions"],
+    ["Long", "Long Questions (10 Marks)"],
+  ];
+  groups.forEach(([type, heading]) => {
+    const subset = questions.filter((q) => q.question_type === type);
+    if (!subset.length) return;
+    const divider = document.createElement("div");
+    divider.className = "section-divider";
+    divider.textContent = `${heading} (${subset.length})`;
+    list.appendChild(divider);
+    subset.forEach((q, index) => {
+      const card = document.createElement("article");
+      card.className = "card model-solution-card";
+      const optionsHtml = (q.options || []).length
+        ? `<div class="q-options">${q.options.map((option, i) => `<div class="mcq-opt-btn" style="cursor:default;"><span class="mcq-opt-letter">${String.fromCharCode(65 + i)}</span><span>${esc(option)}</span></div>`).join("")}</div>`
+        : "";
+      card.innerHTML = `
+        <div class="q-card-head">
+          <div class="q-meta-tags">
+            <span class="pill">${esc(q.question_type)}</span>
+            <span class="muted">${esc(q.topic_name || "Model Paper")}</span>
+          </div>
+          <span class="pill">${q.marks} Mark${q.marks === 1 ? "" : "s"}</span>
+        </div>
+        <h3 class="model-solution-question">${index + 1}. ${esc(q.question_text)}</h3>
+        ${optionsHtml}
+        <div class="answer-box"><div class="solution-banner">Solution</div>${formatRichAnswerHtml(q.answer_text || "", "", { stripWrapperHeading: true })}</div>
+      `;
+      list.appendChild(card);
+    });
+  });
+}
+
+function syncCategorySegmentedControl() {
+  const sel = document.getElementById("prac-cat-filter");
+  const seg = document.getElementById("prac-cat-segmented");
+  if (!sel || !seg) return;
+  seg.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.cat === sel.value);
+  });
+}
+
+function parseCorrectMcqIndex(answerText, options) {
+  const ans = String(answerText || "").trim();
+  if (!ans || !Array.isArray(options) || !options.length) return -1;
+  const letterMatch = ans.match(/(?:^|correct answer:\s*)\(?([a-d])\)?(?:\s|[).:\-]|$)/i);
+  if (letterMatch) {
+    const idx = letterMatch[1].toLowerCase().charCodeAt(0) - 97;
+    if (idx >= 0 && idx < options.length) return idx;
+  }
+  const clean = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const ansNorm = clean(ans.replace(/^correct answer:\s*/i, ""));
+  return options.findIndex((opt) => {
+    const optNorm = clean(opt);
+    return optNorm && (ansNorm === optNorm || ansNorm.includes(optNorm));
+  });
+}
+
 async function loadPracticeView() {
   const data = await api("/api/practice/topics");
   state.practiceChapters = data.chapters || [];
@@ -606,7 +1128,10 @@ async function loadPracticeView() {
       btn.className = `prac-topic-btn ${isAct ? "active" : ""}`;
       btn.innerHTML = `
         <span>${esc(t.topic_name)}</span>
-        <span class="pill">${t.theory_count}T / ${t.coding_count}C</span>`;
+        <span class="tc-badges">
+          <span class="tc-pill tc-theory" title="Theory questions">${t.theory_count}T</span>
+          <span class="tc-pill tc-code" title="Coding questions">${t.coding_count}C</span>
+        </span>`;
       btn.onclick = () => {
         state.practiceChapterNum = ch.chapter_number;
         state.practiceTopic = t.topic_name;
@@ -622,6 +1147,8 @@ async function loadPracticeView() {
 }
 
 async function loadPracticeQuestions() {
+  document.getElementById("generated-questions-panel").classList.add("hidden");
+  syncCategorySegmentedControl();
   const params = new URLSearchParams();
   if (state.practiceChapterNum !== null) params.set("chapter_number", state.practiceChapterNum);
   if (state.practiceTopic) params.set("topic_name", state.practiceTopic);
@@ -638,6 +1165,8 @@ async function loadPracticeQuestions() {
         ? `Chapter ${state.practiceChapterNum} — All Topics`
         : "All Chapters & Topics";
   document.getElementById("practice-selected-heading").textContent = heading;
+  const moreBtn = document.getElementById("btn-generate-more");
+  moreBtn.disabled = !state.practiceTopic || document.getElementById("prac-type-filter").value === "all";
   const clearSource = document.getElementById("btn-clear-practice-source");
   clearSource.classList.toggle("hidden", !state.practiceSourceRef);
   clearSource.onclick = () => {
@@ -655,30 +1184,34 @@ async function loadPracticeQuestions() {
     });
     let deletedCount = Number(res.deleted || 0);
     if (!res.ok && res.error === "Not found") {
-      const params = new URLSearchParams({ source_ref: sourceRef, category: "all", question_type: "all" });
-      const sourceQuestions = await api(`/api/practice/questions?${params.toString()}`);
+      const p = new URLSearchParams({ source_ref: sourceRef, category: "all", question_type: "all" });
+      const sourceQuestions = await api(`/api/practice/questions?${p.toString()}`);
       const questions = sourceQuestions.questions || [];
       let results = [];
       for (let i = 0; i < questions.length; i += 12) {
         const batch = questions.slice(i, i + 12);
-        results = results.concat(await Promise.all(batch.map((q) =>
-          api(`/api/practice/questions/${q.id}/delete`, { method: "POST", body: JSON.stringify({}) })
-        )));
+        results = results.concat(
+          await Promise.all(
+            batch.map((q) => api(`/api/practice/questions/${q.id}/delete`, { method: "POST", body: JSON.stringify({}) }))
+          )
+        );
       }
       deletedCount = results.filter((item) => item.ok).length;
       res.ok = deletedCount === questions.length;
     }
     if (!res.ok) {
-      alert(res.error || "Could not delete questions from this source.");
+      showToast(res.error || "Could not delete questions from this source.", "error");
       return;
     }
     state.practiceSourceRef = "";
     await loadPracticeView();
-    alert(`Deleted ${deletedCount} question(s) from ${sourceRef}.`);
+    showToast(`Deleted ${deletedCount} question(s) from ${sourceRef}.`, "success");
   };
 
-  const data = await api(`/api/practice/questions?${params.toString()}`);
   const box = document.getElementById("practice-questions-list");
+  renderSkeletonCards(box, 3);
+
+  const data = await api(`/api/practice/questions?${params.toString()}`);
   box.innerHTML = "";
 
   if (!data.questions || data.questions.length === 0) {
@@ -692,38 +1225,149 @@ async function loadPracticeQuestions() {
 
   data.questions.forEach((q, idx) => {
     const card = document.createElement("div");
-    card.className = "card";
-    const catPill = q.category === "Coding" ? "pill-coding" : "pill-theory";
-    const optsHtml = (q.options || []).length
-      ? `<div class="q-options">${q.options.map((o, i) => `<div><strong>(${String.fromCharCode(97 + i)})</strong> ${esc(o)}</div>`).join("")}</div>`
+    const isCoding = q.category === "Coding";
+    card.className = `card question-card ${isCoding ? "card-coding" : "card-theory"}`;
+    const catPill = isCoding ? "pill-coding" : "pill-theory";
+
+    const hasOptions = (q.options || []).length > 0;
+    const optsHtml = hasOptions
+      ? `<div class="q-options-grid">${q.options
+          .map(
+            (o, i) => `
+          <button type="button" class="mcq-opt-btn" data-opt-idx="${i}">
+            <span class="mcq-opt-letter">${String.fromCharCode(65 + i)}</span>
+            <span>${esc(o)}</span>
+          </button>`
+          )
+          .join("")}</div><div class="mcq-feedback-msg hidden"></div>`
       : "";
 
     const ansId = `prac-ans-${q.id}`;
     const rawAns = q.answer_or_code || "";
-    const ansBody = allowSol
-      ? (q.category === "Coding" && rawAns.includes("\n") && !rawAns.includes("###") && !rawAns.includes("[Diagram")
-        ? `<pre class="code-block">${esc(rawAns)}</pre>`
-        : `<div class="answer-box"><strong>Solution:</strong>${formatRichAnswerHtml(rawAns, "Refer to textbook notes.")}</div>`)
+    const needsAiSolution = !rawAns.trim() || /answer should|refer to textbook|see textbook|textbook notes/i.test(rawAns);
+    const canGenerateSolution = isAdmin() || canFeature("practice", "add_questions");
+    const ansInner = allowSol
+      ? needsAiSolution
+        ? `<div class="answer-box"><strong>Solution:</strong><p>${canGenerateSolution ? "No complete solution is saved yet." : "A complete solution has not been generated yet."}</p>${canGenerateSolution ? `<button class="btn btn-sm btn-generate-practice-solution" type="button">Generate AI Solution</button>` : ""}</div>`
+        : isCoding && rawAns.includes("\n") && !rawAns.includes("###") && !rawAns.includes("[Diagram") && !rawAns.includes("```")
+          ? wrapCodeBoxHtml(rawAns, "Python Code")
+          : `<div class="answer-box"><div class="solution-banner">Solution</div>${formatRichAnswerHtml(rawAns, "", { stripWrapperHeading: true })}</div>`
       : "";
 
     card.innerHTML = `
       <div class="q-card-head">
-        <div>
+        <div class="q-meta-tags">
           <span class="pill ${catPill}">${esc(q.category)}</span>
           <span class="pill">${esc(q.question_type)} &bull; ${q.marks} Marks</span>
           <button class="pill source-ref-btn" type="button" title="Show all questions from this source">${esc(q.source_ref)}</button>
           <span class="muted">Ch ${q.chapter_number} &bull; ${esc(q.topic_name)}</span>
         </div>
         <div class="q-row-actions">
-          ${allowMove ? `<button class="btn btn-sm btn-move-practice" type="button">Move</button><button class="btn btn-sm btn-edit-practice" type="button">Edit</button>` : ""}
-          ${allowDel ? `<button class="btn btn-sm btn-delete-practice" type="button">Delete</button>` : ""}
-          ${allowSol ? `<button class="btn btn-sm" type="button" onclick="document.getElementById('${ansId}').classList.toggle('hidden')">Show / Hide Solution</button>` : ""}
+          ${
+            allowMove
+              ? `<button class="btn btn-sm btn-icon btn-move-practice" type="button" aria-label="Move question" data-tooltip="Move">
+                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                 </button>
+                 <button class="btn btn-sm btn-icon btn-edit-practice" type="button" aria-label="Edit question" data-tooltip="Edit">
+                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                 </button>`
+              : ""
+          }
+          ${
+            allowDel
+              ? `<button class="btn btn-sm btn-icon btn-icon-danger btn-delete-practice" type="button" aria-label="Delete question" data-tooltip="Delete">
+                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                 </button>`
+              : ""
+          }
+          ${
+            allowSol
+              ? `<button class="btn btn-sm btn-toggle-sol" type="button" aria-expanded="false" aria-controls="${ansId}">
+                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                   <span>Show Solution</span>
+                 </button>`
+              : ""
+          }
         </div>
       </div>
-      <div><strong>Q${idx + 1}.</strong> ${esc(q.question_text)}</div>
+      <div class="q-body-row">
+        <span class="q-num-circle">${idx + 1}</span>
+        <div class="q-question-text">${esc(q.question_text)}</div>
+      </div>
       ${optsHtml}
-      ${allowSol ? `<div id="${ansId}" class="hidden">${ansBody}</div>` : ""}
+      ${allowSol ? `<div id="${ansId}" class="sol-collapse"><div class="sol-collapse-inner">${ansInner}</div></div>` : ""}
     `;
+
+    // Interactive MCQ option feedback (green/red when answer key is available)
+    if (hasOptions) {
+      const optBtns = Array.from(card.querySelectorAll(".mcq-opt-btn"));
+      const fbEl = card.querySelector(".mcq-feedback-msg");
+      const correctIdx = parseCorrectMcqIndex(rawAns, q.options);
+      optBtns.forEach((btn) => {
+        btn.onclick = () => {
+          const picked = Number(btn.dataset.optIdx);
+          optBtns.forEach((b) => b.classList.remove("is-correct", "is-wrong", "is-selected"));
+          recordQuestionPractised(q.id, q.chapter_number);
+          if (correctIdx >= 0) {
+            if (picked === correctIdx) {
+              btn.classList.add("is-correct");
+              fbEl.textContent = "Correct!";
+              fbEl.style.color = "var(--success)";
+            } else {
+              btn.classList.add("is-wrong");
+              optBtns[correctIdx].classList.add("is-correct");
+              fbEl.textContent = `Incorrect — correct option is (${String.fromCharCode(65 + correctIdx)}).`;
+              fbEl.style.color = "var(--danger)";
+            }
+          } else {
+            btn.classList.add("is-selected");
+            fbEl.textContent = "Choice selected (solutions are currently hidden by Admin).";
+            fbEl.style.color = "var(--muted)";
+          }
+          fbEl.classList.remove("hidden");
+        };
+      });
+    }
+
+    const solToggleBtn = card.querySelector(".btn-toggle-sol");
+    if (solToggleBtn) {
+      solToggleBtn.onclick = () => {
+        const panel = document.getElementById(ansId);
+        const opening = !panel.classList.contains("is-open");
+        panel.classList.toggle("is-open", opening);
+        solToggleBtn.setAttribute("aria-expanded", String(opening));
+        solToggleBtn.querySelector("span").textContent = opening ? "Hide Solution" : "Show Solution";
+        if (opening) recordQuestionPractised(q.id, q.chapter_number);
+      };
+    }
+
+    const generateSolutionBtn = card.querySelector(".btn-generate-practice-solution");
+    if (generateSolutionBtn) {
+      generateSolutionBtn.onclick = async () => {
+        generateSolutionBtn.disabled = true;
+        generateSolutionBtn.textContent = "Generating solution…";
+        try {
+          const result = await api(`/api/practice/questions/${q.id}/generate-solution`, {
+            method: "POST",
+            body: JSON.stringify({}),
+          });
+          if (!result.ok) {
+            generateSolutionBtn.disabled = false;
+            generateSolutionBtn.textContent = "Retry AI Solution";
+            showToast(result.error || "Could not generate a solution.", "error");
+            return;
+          }
+          q.answer_or_code = result.answer_or_code;
+          const answerBox = document.querySelector(`#${ansId} .answer-box`);
+          answerBox.innerHTML = `<div class="solution-banner">Solution</div>${formatRichAnswerHtml(q.answer_or_code, "", { stripWrapperHeading: true })}`;
+          showToast("AI solution generated and saved.", "success");
+        } catch (err) {
+          generateSolutionBtn.disabled = false;
+          generateSolutionBtn.textContent = "Retry AI Solution";
+          showToast(`Could not generate a solution: ${err.message || err}`, "error");
+        }
+      };
+    }
     const moveBtn = card.querySelector(".btn-move-practice");
     if (moveBtn) moveBtn.onclick = () => openPracticeMoveModal(q);
     const editBtn = card.querySelector(".btn-edit-practice");
@@ -740,14 +1384,34 @@ async function loadPracticeQuestions() {
         if (!window.confirm("Delete this practice question?")) return;
         const res = await api(`/api/practice/questions/${q.id}/delete`, { method: "POST", body: JSON.stringify({}) });
         if (!res.ok) {
-          alert(res.error || "Could not delete this question.");
+          showToast(res.error || "Could not delete this question.", "error");
           return;
         }
         await loadPracticeView();
+        showToast("Practice question deleted.", "success");
       };
     }
     box.appendChild(card);
   });
+}
+
+function renderGeneratedQuestions() {
+  const panel = document.getElementById("generated-questions-panel");
+  const questions = state.generatedPracticeQuestions || [];
+  panel.classList.remove("hidden");
+  panel.innerHTML = `<div class="row-between"><strong>AI-generated questions for Chapter ${state.practiceChapterNum} — ${esc(state.practiceTopic)}</strong><button class="btn btn-sm btn-primary" id="btn-add-generated">Add selected questions</button></div><div class="cards-stack" style="margin-top:10px;">${questions.map((q, i) => `<label class="card"><input type="checkbox" data-generated="${i}" checked /> <span class="pill">${esc(q.question_type)} • ${q.marks} marks</span> ${esc(q.question_text)}${q.options.length ? `<div class="q-options">${q.options.map((o, n) => `<div class="mcq-opt-btn" style="cursor:default;"><span class="mcq-opt-letter">${String.fromCharCode(65+n)}</span><span>${esc(o)}</span></div>`).join("")}</div>` : ""}<details><summary>View complete solution</summary><div>${formatRichAnswerHtml(q.answer_or_code, "")}</div></details></label>`).join("")}</div>`;
+  document.getElementById("btn-add-generated").onclick = async () => {
+    const chosen = Array.from(panel.querySelectorAll("[data-generated]:checked")).map((el) => questions[Number(el.dataset.generated)]);
+    let added = 0;
+    for (const q of chosen) {
+      const result = await api("/api/practice/add", { method: "POST", body: JSON.stringify({ chapter_number: Number(state.practiceChapterNum), topic_name: state.practiceTopic, ...q }) });
+      if (result.ok) added++;
+    }
+    panel.classList.add("hidden");
+    state.generatedPracticeQuestions = [];
+    await loadPracticeView();
+    showToast(`Added ${added} question(s) with their saved solutions.`, "success");
+  };
 }
 
 function populateTopicOptionsForSelect(selectId, customFieldId, customInputId, chapterNumber, selectedTopic = "") {
@@ -789,42 +1453,63 @@ function openPracticeMoveModal(question) {
 function openPracticeEditor(question) {
   state.editingPracticeQuestionId = question ? question.id : null;
   document.getElementById("practice-modal-title").textContent = question ? "Edit / Reclassify Question" : "Add Practice Question";
-  document.getElementById("btn-save-practice").textContent = question ? "Save Changes" : "Save Question";
+  document.getElementById("btn-save-practice").textContent = question ? "Save Changes" : "Save Questions";
   const chapterNumber = String(question?.chapter_number ?? state.practiceChapterNum ?? state.chapters[0]?.chapter_number ?? "");
   document.getElementById("ap-chapter").value = chapterNumber;
   populatePracticeTopicOptions(chapterNumber, question?.topic_name || state.practiceTopic || "");
   document.getElementById("ap-category").value = question?.category || "Theory";
   document.getElementById("ap-type").value = question?.question_type || "Short";
-  document.getElementById("ap-question").value = question?.question_text || "";
-  document.getElementById("ap-answer").value = question?.answer_or_code || "";
-  document.getElementById("ap-options").value = (question?.options || []).join("\n");
+  document.getElementById("ap-question-rows").innerHTML = "";
+  addPracticeQuestionRow(question);
+  document.getElementById("btn-add-question-row").classList.toggle("hidden", Boolean(question));
+  document.getElementById("ap-type").onchange = togglePracticeMcqOptions;
+  togglePracticeMcqOptions();
   openModal("modal-add-practice");
 }
 
-async function loadPracticeImports() {
-  const list = document.getElementById("practice-imports-list");
-  const data = await api("/api/practice/imports");
-  const imports = data.imports || [];
-  list.innerHTML = "";
-  if (!imports.length) {
-    list.innerHTML = `<p class="muted">No uploaded practice PDFs are being tracked yet.</p>`;
-    return;
-  }
-  imports.forEach((item) => {
-    const card = document.createElement("div");
-    card.className = "practice-import-row";
-    card.innerHTML = `<div><strong>${esc(item.original_name)}</strong><div class="muted">${item.question_count} extracted questions · Imported ${esc(item.imported_at)}</div></div><button class="btn btn-sm btn-delete-import" type="button">Remove PDF &amp; Questions</button>`;
-    card.querySelector(".btn-delete-import").onclick = async () => {
-      if (!window.confirm(`Remove ${item.original_name} and all questions imported from it?`)) return;
-      const res = await api(`/api/practice/imports/${item.id}/delete`, { method: "POST", body: JSON.stringify({}) });
-      if (!res.ok) {
-        alert(res.error || "Could not remove this PDF import.");
-        return;
-      }
-      await loadPracticeImports();
-      await loadPracticeView();
-    };
-    list.appendChild(card);
+function addPracticeQuestionRow(question = null) {
+  const list = document.getElementById("ap-question-rows");
+  const row = document.createElement("div");
+  row.className = "card practice-question-entry";
+  row.innerHTML = `
+    <div class="row-between"><strong class="ap-row-title"></strong><button class="btn btn-sm ap-remove-row" type="button">Remove</button></div>
+    <label>Question
+      <textarea class="ap-row-question" rows="3" placeholder="Enter question..."></textarea>
+    </label>
+    <label>Model Solution or Python Code <span class="label-hint">(leave blank for OpenAI auto-answer)</span>
+      <textarea class="ap-row-answer" rows="4" placeholder="Enter solution/code, or leave blank to auto-generate with OpenAI..."></textarea>
+    </label>
+    <div class="ap-mcq-options hidden">
+      <label>MCQ options (one per line)
+        <textarea class="ap-row-options" rows="4" placeholder="Option A&#10;Option B&#10;Option C&#10;Option D"></textarea>
+      </label>
+    </div>`;
+  row.querySelector(".ap-row-question").value = question?.question_text || "";
+  row.querySelector(".ap-row-answer").value = question?.answer_or_code || "";
+  row.querySelector(".ap-row-options").value = (question?.options || []).join("\n");
+  row.querySelector(".ap-remove-row").onclick = () => {
+    if (list.children.length > 1) {
+      row.remove();
+      renumberPracticeQuestionRows();
+    }
+  };
+  list.appendChild(row);
+  renumberPracticeQuestionRows();
+  togglePracticeMcqOptions();
+}
+
+function renumberPracticeQuestionRows() {
+  const rows = Array.from(document.querySelectorAll("#ap-question-rows .practice-question-entry"));
+  rows.forEach((row, index) => {
+    row.querySelector(".ap-row-title").textContent = `Question ${index + 1}`;
+    row.querySelector(".ap-remove-row").classList.toggle("hidden", rows.length === 1 || Boolean(state.editingPracticeQuestionId));
+  });
+}
+
+function togglePracticeMcqOptions() {
+  const showOptions = document.getElementById("ap-type").value === "MCQ";
+  document.querySelectorAll("#ap-question-rows .ap-mcq-options").forEach((field) => {
+    field.classList.toggle("hidden", !showOptions);
   });
 }
 
@@ -833,30 +1518,68 @@ async function loadPracticeImports() {
 // =====================================================================
 async function loadAnnouncementsView() {
   const list = document.getElementById("announcements-list");
-  list.innerHTML = `<div class="card muted">Loading announcements...</div>`;
+  const mpBox = document.getElementById("announcements-model-paper");
+  renderSkeletonCards(list, 2);
+  if (mpBox) mpBox.innerHTML = "";
   const data = await api("/api/announcements");
   if (!data.ok) {
     list.innerHTML = `<div class="card muted">${esc(data.error || "Announcements unavailable.")}</div>`;
     return;
   }
+  const mpPdf = data.model_paper_pdf;
+  if (mpBox && mpPdf) {
+    const mpCard = document.createElement("div");
+    mpCard.className = "card ann-model-paper-card";
+    mpCard.innerHTML = `
+      <div class="q-card-head">
+        <div class="q-meta-tags">
+          <span class="pill pill-accent">Official Model Paper PDF</span>
+          <strong>${esc(mpPdf.title || "Computer Science I (New Book) — Model Question Paper 2027 Onward")}</strong>
+        </div>
+        <span class="muted">BIEK Karachi</span>
+      </div>
+      <div class="muted">Official Board Model Question Paper (New Curriculum 2027 Onward) stored in Supabase.</div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-primary" id="btn-toggle-ann-pdf" type="button">Preview PDF Here</button>
+        <a class="btn" href="${esc(mpPdf.view_url)}" target="_blank">Open Full PDF</a>
+        <a class="btn" href="${esc(mpPdf.download_url)}" download="${esc(mpPdf.filename || "Model_Paper_2027.pdf")}">Download PDF</a>
+      </div>
+      <div id="ann-pdf-viewer-wrap" class="ann-pdf-viewer-wrap hidden"></div>
+    `;
+    mpBox.appendChild(mpCard);
+    mpCard.querySelector("#btn-toggle-ann-pdf").onclick = () => {
+      const wrap = document.getElementById("ann-pdf-viewer-wrap");
+      const btn = document.getElementById("btn-toggle-ann-pdf");
+      const opening = wrap.classList.contains("hidden");
+      if (opening && !wrap.querySelector("iframe")) {
+        wrap.innerHTML = `<iframe class="ann-pdf-frame" src="${esc(mpPdf.view_url)}" title="Official Model Paper PDF"></iframe>`;
+      }
+      wrap.classList.toggle("hidden", !opening);
+      btn.textContent = opening ? "Hide PDF Preview" : "Preview PDF Here";
+    };
+  }
+
   const anns = data.announcements || [];
   const bAnn = document.getElementById("badge-announcements");
   if (bAnn) {
-    bAnn.textContent = String(anns.length);
-    bAnn.classList.toggle("hidden", anns.length === 0);
+    const totalCount = anns.length + (mpPdf ? 1 : 0);
+    bAnn.textContent = String(totalCount);
+    bAnn.classList.toggle("hidden", totalCount === 0);
   }
   if (!anns.length) {
-    list.innerHTML = `<div class="card muted">No BIEK announcements have been published to students yet.</div>`;
+    list.innerHTML = mpPdf ? "" : `<div class="card muted">No BIEK announcements have been published to students yet.</div>`;
     return;
   }
   const allowLinks = canFeature("announcements", "view_links");
   list.innerHTML = "";
   anns.forEach((a) => {
+    const isModelPaper = String(a.category || "").toLowerCase().includes("model paper");
+    const pdfViewLink = isModelPaper && mpPdf ? mpPdf.view_url : "";
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
       <div class="q-card-head">
-        <div>
+        <div class="q-meta-tags">
           <span class="pill pill-accent">${esc(a.category || "BIEK Notice")}</span>
           <strong>${esc(a.title)}</strong>
         </div>
@@ -864,7 +1587,8 @@ async function loadAnnouncementsView() {
       </div>
       <div class="muted">${esc(a.summary || a.source_name || "Official BIEK Update")}</div>
       <div class="btn-row" style="margin-top:10px;">
-        ${allowLinks && a.url ? `<a class="btn btn-primary" href="${esc(a.url)}" target="_blank">Open Official Link</a>` : ""}
+        ${pdfViewLink ? `<a class="btn btn-primary" href="${esc(pdfViewLink)}" target="_blank">View Model Paper PDF</a>` : ""}
+        ${allowLinks && a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank">Open Official Link</a>` : ""}
         ${isAdmin() ? `<button class="btn btn-danger-soft btn-del-ann" type="button">Remove from Student Announcements</button>` : ""}
       </div>
     `;
@@ -873,10 +1597,11 @@ async function loadAnnouncementsView() {
       delBtn.onclick = async () => {
         const res = await api(`/api/announcements/${a.id}/delete`, { method: "POST", body: JSON.stringify({}) });
         if (!res.ok) {
-          alert(res.error || "Could not remove announcement.");
+          showToast(res.error || "Could not remove announcement.", "error");
           return;
         }
         await loadAnnouncementsView();
+        showToast("Announcement removed.", "success");
       };
     }
     list.appendChild(card);
@@ -891,10 +1616,12 @@ async function loadBiekView() {
   const cat = document.getElementById("biek-cat-filter").value;
   const search = document.getElementById("biek-search").value.trim().toLowerCase();
 
+  const list = document.getElementById("biek-items-list");
+  renderSkeletonCards(list, 2);
+
   const data = await api("/api/biek");
   updateDailyStatusBanner(data.schedule);
 
-  const list = document.getElementById("biek-items-list");
   list.innerHTML = "";
 
   const filtered = (data.items || []).filter((it) => {
@@ -920,7 +1647,7 @@ async function loadBiekView() {
 
       card.innerHTML = `
         <div class="q-card-head">
-          <div>
+          <div class="q-meta-tags">
             ${newBadge}
             ${pubBadge}
             <span class="pill ${badgeCls}">${esc(eff)}</span>
@@ -954,6 +1681,7 @@ async function loadBiekView() {
         });
         await bootstrap();
         loadBiekView();
+        showToast("Label updated.", "success");
       };
       const dlBtn = card.querySelector(".btn-dl-item");
       if (dlBtn) {
@@ -961,7 +1689,7 @@ async function loadBiekView() {
           showProgress("Downloading and extracting questions...", 65);
           const res = await api(`/api/biek/${it.id}/download`, { method: "POST" });
           hideProgress();
-          alert(res.message);
+          showToast(res.message || "PDF processed.", res.ok ? "success" : "error");
           await bootstrap();
           loadBiekView();
         };
@@ -971,11 +1699,12 @@ async function loadBiekView() {
         pubBtn.onclick = async () => {
           const res = await api(`/api/biek/${it.id}/move-to-students`, { method: "POST", body: JSON.stringify({}) });
           if (!res.ok) {
-            alert(res.error || "Could not move announcement to students.");
+            showToast(res.error || "Could not move announcement to students.", "error");
             return;
           }
           await bootstrap();
           loadBiekView();
+          showToast("Published to Student Announcements.", "success");
         };
       }
       const unpubBtn = card.querySelector(".btn-unpub-student");
@@ -984,6 +1713,7 @@ async function loadBiekView() {
           await api(`/api/biek/${it.id}/unpublish-students`, { method: "POST", body: JSON.stringify({}) });
           await bootstrap();
           loadBiekView();
+          showToast("Removed from Student Announcements.", "success");
         };
       }
       const seenBtn = card.querySelector(".btn-seen-item");
@@ -999,11 +1729,12 @@ async function loadBiekView() {
         delBtn.onclick = async () => {
           const res = await api(`/api/biek/${it.id}/delete`, { method: "POST" });
           if (!res.ok) {
-            alert(res.error || "Could not remove notification.");
+            showToast(res.error || "Could not remove notification.", "error");
             return;
           }
           await bootstrap();
           loadBiekView();
+          showToast("BIEK item removed.", "success");
         };
       }
       list.appendChild(card);
@@ -1022,17 +1753,137 @@ async function loadBiekView() {
 }
 
 // =====================================================================
-// Admin Settings (Student Visibility Tabs/Features + MFA + Password)
+// SECTION 5: ADMIN DASHBOARD (OVERVIEW, TABLE, VISIBILITY & MFA)
 // =====================================================================
 async function loadAdminView() {
   if (!isAdmin()) return;
-  const data = await api("/api/admin/student-permissions");
-  if (data.ok && data.permissions) {
-    state.permissions = data.permissions;
-    state.permissionSchema = data.schema || state.permissionSchema;
+  const [permRes, biekRes, annRes] = await Promise.all([
+    api("/api/admin/student-permissions"),
+    api("/api/biek").catch(() => ({ items: [], new_count: 0 })),
+    api("/api/announcements").catch(() => ({ announcements: [] })),
+  ]);
+
+  if (permRes.ok && permRes.permissions) {
+    state.permissions = permRes.permissions;
+    state.permissionSchema = permRes.schema || state.permissionSchema;
   }
+
+  // Update Admin Overview Cards
+  const schema = state.permissionSchema || [];
+  const visibleTabs = schema.filter((t) => Boolean(state.permissions?.[t.tab_id]?.visible)).length;
+  document.getElementById("adm-stat-students").textContent = `${visibleTabs} / ${schema.length || 5}`;
+
+  let totalQuestions = 0;
+  (state.practiceChapters || []).forEach((ch) => {
+    (ch.topics || []).forEach((t) => {
+      totalQuestions += Number(t.total_count || 0);
+    });
+  });
+  document.getElementById("adm-stat-questions").textContent = String(totalQuestions);
+
+  const anns = annRes.announcements || [];
+  document.getElementById("adm-stat-announcements").textContent = String(anns.length);
+
+  const biekItems = biekRes.items || [];
+  const newCount = Number(biekRes.new_count || 0);
+  document.getElementById("adm-stat-biek").textContent = String(biekItems.length);
+  document.getElementById("adm-stat-biek-sub").textContent = `${newCount} unseen New Book update(s)`;
+
+  // Populate Zebra-Striped BIEK Overview Table
+  const tbody = document.getElementById("adm-overview-table-body");
+  if (tbody) {
+    if (!biekItems.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="muted">No New Book (2027+) BIEK updates recorded yet.</td></tr>`;
+    } else {
+      tbody.innerHTML = "";
+      biekItems.slice(0, 10).forEach((it) => {
+        const tr = document.createElement("tr");
+        const eff = it.effective_label || "NEW BOOK";
+        const statusCls = eff === "NEW BOOK" ? "pill-new-book" : "pill-unsure";
+        tr.innerHTML = `
+          <td><strong>${esc(it.title)}</strong></td>
+          <td>${esc(it.category || "Notice")}</td>
+          <td><span class="pill ${statusCls}">${esc(eff)}</span></td>
+          <td><span class="pill ${it.is_published_to_students ? "pill-accent" : ""}">${it.is_published_to_students ? "Published" : "Admin Only"}</span></td>
+          <td>
+            <div class="btn-row">
+              <a class="btn btn-sm btn-icon" href="${esc(it.url)}" target="_blank" aria-label="Open link" data-tooltip="Open">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+              </a>
+              <button class="btn btn-sm btn-icon btn-adm-toggle-ann" type="button" aria-label="${it.is_published_to_students ? "Remove from students" : "Publish to students"}" data-tooltip="${it.is_published_to_students ? "Unpublish" : "Publish"}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              </button>
+            </div>
+          </td>
+        `;
+        tr.querySelector(".btn-adm-toggle-ann").onclick = async () => {
+          const endpoint = it.is_published_to_students
+            ? `/api/biek/${it.id}/unpublish-students`
+            : `/api/biek/${it.id}/move-to-students`;
+          const res = await api(endpoint, { method: "POST", body: JSON.stringify({}) });
+          if (res.ok) {
+            showToast(
+              it.is_published_to_students ? "Removed from Student Announcements." : "Published to Student Announcements.",
+              "success"
+            );
+            loadAdminView();
+          }
+        };
+        tbody.appendChild(tr);
+      });
+    }
+  }
+
   renderStudentVisibilityUI();
   syncAdminSecurityUI();
+  loadAdminStudents();
+}
+
+async function loadAdminStudents() {
+  if (!isAdmin()) return;
+  const tbody = document.getElementById("adm-students-table-body");
+  if (!tbody) return;
+  const res = await api("/api/admin/students").catch(() => ({ ok: false, students: [] }));
+  if (!res.ok) {
+    tbody.innerHTML = `<tr><td colspan="6" class="muted">${esc(res.error || "Could not load student accounts.")}</td></tr>`;
+    return;
+  }
+  const students = res.students || [];
+  if (!students.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="muted">No student accounts registered yet. Students can sign up on the login screen.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = "";
+  students.forEach((s) => {
+    const tr = document.createElement("tr");
+    const isBuiltIn = s.username === "student" && !s.has_security_code;
+    tr.innerHTML = `
+      <td><strong>${esc(s.username)}</strong></td>
+      <td>${esc(s.center_name || "Default / Shared")}</td>
+      <td><span class="pill pill-accent">${esc(s.role || "student")}</span></td>
+      <td><span class="pill">No MFA</span></td>
+      <td>${esc((s.created_at || "").slice(0, 19).replace("T", " "))}</td>
+      <td>
+        <button class="btn btn-sm btn-icon btn-danger-hover btn-delete-student" type="button" aria-label="Remove student ${esc(s.username)}" data-tooltip="${isBuiltIn ? "Remove account" : "Remove student"}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+        </button>
+      </td>
+    `;
+    tr.querySelector(".btn-delete-student").onclick = async () => {
+      if (!window.confirm(`Remove student "${s.username}"? They will immediately lose portal access.`)) return;
+      const delRes = await api(`/api/admin/students/${s.id}/delete`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      if (!delRes.ok) {
+        showToast(delRes.error || "Could not remove student account.", "error");
+        return;
+      }
+      showToast(delRes.message || `Removed student ${s.username}.`, "success");
+      loadAdminStudents();
+    };
+    tbody.appendChild(tr);
+  });
 }
 
 function renderStudentVisibilityUI() {
@@ -1090,12 +1941,13 @@ function renderStudentVisibilityUI() {
         <h3 style="margin:0;">${esc(activeTab.label)}</h3>
         <div class="muted" style="font-size:13px;">${esc(activeTab.description)}</div>
       </div>
-      <label class="toggle-chip">
+      <label class="toggle-chip toggle-switch-chip">
         <input type="checkbox" id="vis-master-tab-chk" ${curTabState.visible ? "checked" : ""} />
+        <span class="switch-slider" aria-hidden="true"></span>
         <span><strong>Show Tab to Students</strong></span>
       </label>
     </div>
-    <hr style="margin:10px 0;" />
+    <hr style="margin:10px 0;border:0;border-top:1px solid var(--border);" />
     <strong style="display:block;margin-bottom:8px;">Features Inside “${esc(activeTab.label)}”</strong>
     <div class="cards-stack">${featRowsHtml}</div>
   `;
@@ -1120,7 +1972,7 @@ function syncAdminSecurityUI() {
   const badge = document.getElementById("mfa-status-badge");
   if (badge) {
     badge.textContent = mfaOn ? "MFA Enabled" : "Not Configured";
-    badge.className = `pill ${mfaOn ? "pill-accent" : "pill-danger"}`;
+    badge.className = `pill ${mfaOn ? "pill-new-book" : "pill-danger"}`;
   }
   document.getElementById("mfa-disable-box").classList.toggle("hidden", !mfaOn);
 
@@ -1148,9 +2000,15 @@ function syncAdminSecurityUI() {
 // =====================================================================
 async function loadChapterView(chapterId) {
   if (!chapterId) return;
+  const box = document.getElementById("ch-exercises-list");
+  renderSkeletonCards(box, 3);
+
   const data = await api(`/api/chapters/${chapterId}`);
   const ch = data.chapter;
   if (!ch) return;
+
+  recordChapterVisited(ch.chapter_number);
+  renderSidebar(state.newBiekCount, Number(document.getElementById("badge-announcements")?.textContent || 0));
 
   const exercises = data.exercises || [];
   const allowSol = canFeature("chapters", "view_solutions");
@@ -1160,7 +2018,6 @@ async function loadChapterView(chapterId) {
   document.getElementById("ch-meta").textContent = `Book Pages ${ch.page_range || "N/A"} • ${exercises.length} Exercise Questions`;
   document.getElementById("btn-ch-bookmark").textContent = ch.is_bookmarked ? "★ Bookmarked" : "☆ Bookmark";
 
-  const box = document.getElementById("ch-exercises-list");
   box.innerHTML = "";
   if (!exercises.length) {
     box.innerHTML = `<div class="card muted">No exercise questions found for this chapter yet.</div>`;
@@ -1184,27 +2041,31 @@ async function loadChapterView(chapterId) {
 
     subset.forEach((q, idx) => {
       const card = document.createElement("div");
-      card.className = "card";
+      const isCoding = q.category === "Coding";
+      card.className = `card question-card ${isCoding ? "card-coding" : "card-theory"}`;
       const optsHtml = (q.options || []).length
-        ? `<div class="q-options">${q.options.map((o, i) => `<div><strong>(${String.fromCharCode(97 + i)})</strong> ${esc(o)}</div>`).join("")}</div>`
+        ? `<div class="q-options">${q.options.map((o, i) => `<div class="mcq-opt-btn" style="cursor:default;"><span class="mcq-opt-letter">${String.fromCharCode(65 + i)}</span><span>${esc(o)}</span></div>`).join("")}</div>`
         : "";
       const solHidden = state.showAllExerciseSolutions ? "" : "hidden";
       const rawAns = q.answer_text || "";
       const solHtml = allowSol
-        ? (q.category === "Coding" && rawAns.includes("\n") && !rawAns.includes("###") && !rawAns.includes("[Diagram")
-          ? `<pre class="code-block ch-sol-block ${solHidden}">${esc(rawAns)}</pre>`
-          : `<div class="answer-box ch-sol-block ${solHidden}"><strong>Solution:</strong>${formatRichAnswerHtml(rawAns, "Solution included in textbook.")}</div>`)
+        ? isCoding && rawAns.includes("\n") && !rawAns.includes("###") && !rawAns.includes("[Diagram") && !rawAns.includes("```")
+          ? wrapCodeBoxHtml(rawAns, "Python Code", `ch-sol-block ${solHidden}`)
+          : `<div class="answer-box ch-sol-block ${solHidden}"><div class="solution-banner">Solution</div>${formatRichAnswerHtml(rawAns, "", { stripWrapperHeading: true })}</div>`
         : "";
 
       card.innerHTML = `
         <div class="q-card-head">
-          <div>
+          <div class="q-meta-tags">
             <span class="pill">${esc(q.question_type)}</span>
             <span class="muted">${esc(q.topic_name || "")}</span>
           </div>
           ${allowSol ? `<button class="btn btn-sm" onclick="this.closest('.card').querySelector('.ch-sol-block').classList.toggle('hidden')">Toggle Solution</button>` : ""}
         </div>
-        <div><strong>${idx + 1}.</strong> ${esc(q.question_text)}</div>
+        <div class="q-body-row">
+          <span class="q-num-circle">${idx + 1}</span>
+          <div class="q-question-text">${esc(q.question_text)}</div>
+        </div>
         ${optsHtml}
         ${solHtml}
       `;
@@ -1217,24 +2078,63 @@ async function loadChapterView(chapterId) {
 // Event Listeners
 // =====================================================================
 document.addEventListener("DOMContentLoaded", () => {
+  initThemeToggle();
+  initLoginQuoteRotator();
+
+  // Admin Tools Dropdown
+  const toolsBtn = document.getElementById("btn-admin-tools");
+  const toolsMenu = document.getElementById("admin-tools-menu");
+  if (toolsBtn && toolsMenu) {
+    toolsBtn.onclick = (e) => {
+      e.stopPropagation();
+      const isOpen = !toolsMenu.classList.contains("hidden");
+      toolsMenu.classList.toggle("hidden", isOpen);
+      toolsBtn.setAttribute("aria-expanded", String(!isOpen));
+    };
+    toolsMenu.addEventListener("click", () => {
+      toolsMenu.classList.add("hidden");
+      toolsBtn.setAttribute("aria-expanded", "false");
+    });
+    document.addEventListener("click", (e) => {
+      if (!toolsMenu.contains(e.target) && !toolsBtn.contains(e.target)) {
+        toolsMenu.classList.add("hidden");
+        toolsBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  // Sidebar Collapse / Mobile Slide-In Drawer
   const menuToggle = document.getElementById("btn-menu-toggle");
   const workspace = document.querySelector(".workspace");
-  menuToggle.onclick = () => {
-    const closed = workspace.classList.toggle("menu-closed");
+  const backdrop = document.getElementById("sidebar-backdrop");
+  const syncSidebarState = () => {
+    const closed = workspace.classList.contains("menu-closed");
+    const isMobile = window.matchMedia("(max-width: 900px)").matches;
     menuToggle.setAttribute("aria-expanded", String(!closed));
     menuToggle.setAttribute("aria-label", closed ? "Open menu" : "Close menu");
+    if (backdrop) backdrop.classList.toggle("hidden", closed || !isMobile);
   };
-  if (window.matchMedia("(max-width: 700px)").matches) {
-    workspace.classList.add("menu-closed");
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.setAttribute("aria-label", "Open menu");
+  menuToggle.onclick = () => {
+    workspace.classList.toggle("menu-closed");
+    syncSidebarState();
+  };
+  if (backdrop) {
+    backdrop.onclick = () => {
+      workspace.classList.add("menu-closed");
+      syncSidebarState();
+    };
   }
-  document.getElementById("sidebar-menu").addEventListener("click", (e) => {
-    if (!window.matchMedia("(max-width: 700px)").matches || !e.target.closest("button")) return;
+  if (window.matchMedia("(max-width: 900px)").matches) {
     workspace.classList.add("menu-closed");
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.setAttribute("aria-label", "Open menu");
+  }
+  syncSidebarState();
+
+  document.getElementById("sidebar-menu").addEventListener("click", (e) => {
+    if (!window.matchMedia("(max-width: 900px)").matches || !e.target.closest("button")) return;
+    workspace.classList.add("menu-closed");
+    syncSidebarState();
   });
+
   const practiceTreeToggle = document.getElementById("btn-practice-tree-toggle");
   const practiceLayout = document.querySelector(".practice-layout");
   practiceTreeToggle.onclick = () => {
@@ -1250,50 +2150,196 @@ document.addEventListener("DOMContentLoaded", () => {
     testTopicsToggle.setAttribute("aria-label", closed ? "Open chapters and topics" : "Close chapters and topics");
   };
 
+  // Student Dashboard Quick Actions
+  document.getElementById("dash-act-test").onclick = () => switchView("test");
+  document.getElementById("dash-act-mcq").onclick = () => {
+    document.getElementById("prac-type-filter").value = "MCQ";
+    switchView("practice");
+  };
+  document.getElementById("dash-act-model").onclick = () => {
+    switchView(canTab("model_solutions") ? "model-solutions" : "announcements");
+  };
+  document.getElementById("btn-adm-open-biek").onclick = () => switchView("biek");
+
+  // Practice Category Segmented Control Sync
+  document.querySelectorAll("#prac-cat-segmented .seg-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const sel = document.getElementById("prac-cat-filter");
+      sel.value = btn.dataset.cat;
+      loadPracticeQuestions();
+    };
+  });
+
   bootstrap();
 
-  // Login Form Submit
-  const usernameInput = document.getElementById("login-username");
-  const usernameToggle = document.getElementById("btn-toggle-username");
-  usernameToggle.onclick = () => {
-    const reveal = usernameInput.type === "password";
-    usernameInput.type = reveal ? "text" : "password";
-    usernameToggle.textContent = reveal ? "Hide" : "Show";
-    usernameToggle.setAttribute("aria-label", reveal ? "Hide username" : "Show username");
-    usernameToggle.setAttribute("aria-pressed", String(reveal));
+  // Login Form Eye Toggles & Submit
+  const wireEyeToggle = (inputId, btnId, showLbl, hideLbl) => {
+    const input = document.getElementById(inputId);
+    const btn = document.getElementById(btnId);
+    if (!input || !btn) return;
+    btn.onclick = () => {
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      btn.setAttribute("aria-label", reveal ? hideLbl : showLbl);
+      btn.setAttribute("aria-pressed", String(reveal));
+      const openIcon = btn.querySelector(".icon-eye-open");
+      const closedIcon = btn.querySelector(".icon-eye-closed");
+      if (openIcon && closedIcon) {
+        openIcon.classList.toggle("hidden", reveal);
+        closedIcon.classList.toggle("hidden", !reveal);
+      }
+    };
   };
+  wireEyeToggle("login-username", "btn-toggle-username", "Show username", "Hide username");
+  wireEyeToggle("login-password", "btn-toggle-password", "Show password", "Hide password");
+  wireEyeToggle("signup-password", "btn-toggle-signup-pw", "Show password", "Hide password");
+  wireEyeToggle("signup-security-code", "btn-toggle-signup-sec", "Show security code", "Hide security code");
+  wireEyeToggle("reset-security-code", "btn-toggle-reset-sec", "Show security code", "Hide security code");
+  wireEyeToggle("reset-new-password", "btn-toggle-reset-pw", "Show password", "Hide password");
 
   const loginForm = document.getElementById("login-form");
+  const signupForm = document.getElementById("signup-form");
+  const studentResetForm = document.getElementById("student-reset-form");
   const showLoginErr = (msg) => {
+    const succ = document.getElementById("login-success");
+    if (succ) succ.classList.add("hidden");
     const el = document.getElementById("login-error");
     el.textContent = msg;
     el.classList.remove("hidden");
   };
+  const showLoginSuccess = (msg) => {
+    const err = document.getElementById("login-error");
+    if (err) err.classList.add("hidden");
+    const el = document.getElementById("login-success");
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+  };
+
+  document.getElementById("auth-tab-signin").onclick = () => setAuthMode("signin");
+  document.getElementById("auth-tab-signup").onclick = () => setAuthMode("signup");
+  document.getElementById("btn-open-student-reset").onclick = () => {
+    const typedUser = document.getElementById("login-username").value.trim();
+    if (typedUser) document.getElementById("reset-username").value = typedUser;
+    setAuthMode("reset");
+  };
+  document.getElementById("btn-reset-back").onclick = () => setAuthMode("signin");
+
+  if (signupForm) {
+    signupForm.onsubmit = async (e) => {
+      e.preventDefault();
+      document.getElementById("login-error").classList.add("hidden");
+      const btn = document.getElementById("btn-signup-submit");
+      const spinner = btn.querySelector(".btn-spinner");
+      const labelSpan = btn.querySelector(".btn-label");
+      btn.disabled = true;
+      if (spinner) spinner.classList.remove("hidden");
+      if (labelSpan) labelSpan.textContent = "Creating account...";
+      try {
+        const username = document.getElementById("signup-username").value.trim();
+        const center_name = document.getElementById("signup-center").value.trim();
+        const password = document.getElementById("signup-password").value;
+        const security_code = document.getElementById("signup-security-code").value.trim();
+        const res = await api("/api/auth/signup", {
+          method: "POST",
+          body: JSON.stringify({ username, center_name, password, security_code }),
+        });
+        if (!res.ok) {
+          showLoginErr(res.error || "Could not create student account.");
+          return;
+        }
+        signupForm.reset();
+        document.getElementById("login-username").value = username;
+        document.getElementById("login-password").value = "";
+        setAuthMode("signin", false);
+        document.getElementById("login-password").focus();
+        showToast("Account created! Please sign in.", "success");
+      } finally {
+        btn.disabled = false;
+        if (spinner) spinner.classList.add("hidden");
+        if (labelSpan) labelSpan.textContent = "Create Student Account";
+      }
+    };
+  }
+
+  if (studentResetForm) {
+    studentResetForm.onsubmit = async (e) => {
+      e.preventDefault();
+      document.getElementById("login-error").classList.add("hidden");
+      const username = document.getElementById("reset-username").value.trim();
+      const security_code = document.getElementById("reset-security-code").value.trim();
+      const new_password = document.getElementById("reset-new-password").value;
+      const confirm_password = document.getElementById("reset-confirm-password").value;
+      if (new_password !== confirm_password) {
+        showLoginErr("New password and confirmation do not match.");
+        return;
+      }
+      const btn = document.getElementById("btn-student-reset-submit");
+      const spinner = btn.querySelector(".btn-spinner");
+      const labelSpan = btn.querySelector(".btn-label");
+      btn.disabled = true;
+      if (spinner) spinner.classList.remove("hidden");
+      if (labelSpan) labelSpan.textContent = "Updating...";
+      try {
+        const res = await api("/api/auth/student-reset-password", {
+          method: "POST",
+          body: JSON.stringify({ username, security_code, new_password, confirm_password }),
+        });
+        if (!res.ok) {
+          showLoginErr(res.error || "Could not reset password. Verify your security code.");
+          return;
+        }
+        studentResetForm.reset();
+        document.getElementById("login-username").value = username;
+        document.getElementById("login-password").value = "";
+        setAuthMode("signin", true);
+        showLoginSuccess(res.message || "Password updated! Please sign in with your new password.");
+      } finally {
+        btn.disabled = false;
+        if (spinner) spinner.classList.add("hidden");
+        if (labelSpan) labelSpan.textContent = "Update Password";
+      }
+    };
+  }
   loginForm.onsubmit = async (e) => {
     e.preventDefault();
     document.getElementById("login-error").classList.add("hidden");
-    const username = document.getElementById("login-username").value.trim();
-    const password = document.getElementById("login-password").value;
-    const res = await api("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password }),
-    });
-    if (!res.ok) {
-      showLoginErr(res.error || "Sign in failed.");
-      return;
+    const submitBtn = document.getElementById("btn-login-submit");
+    const spinner = submitBtn.querySelector(".btn-spinner");
+    const labelSpan = submitBtn.querySelector(".btn-label");
+    submitBtn.disabled = true;
+    if (spinner) spinner.classList.remove("hidden");
+    if (labelSpan) labelSpan.textContent = "Signing in...";
+
+    try {
+      const username = document.getElementById("login-username").value.trim();
+      const password = document.getElementById("login-password").value;
+      const res = await api("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) {
+        showLoginErr(res.error || "Sign in failed.");
+        return;
+      }
+      if (res.mfa_required) {
+        state.mfaChallengeToken = res.challenge_token;
+        document.getElementById("login-mfa-user").textContent = res.username || username;
+        document.getElementById("login-step-credentials").classList.add("hidden");
+        document.getElementById("login-step-mfa").classList.remove("hidden");
+        document.getElementById("login-mfa-code").value = "";
+        document.getElementById("login-mfa-code").focus();
+        return;
+      }
+      document.getElementById("login-password").value = "";
+      state.adminMfaVerified = false;
+      await bootstrap();
+    } finally {
+      submitBtn.disabled = false;
+      if (spinner) spinner.classList.add("hidden");
+      if (labelSpan) labelSpan.textContent = "Sign In";
     }
-    if (res.mfa_required) {
-      state.mfaChallengeToken = res.challenge_token;
-      document.getElementById("login-mfa-user").textContent = res.username || username;
-      document.getElementById("login-step-credentials").classList.add("hidden");
-      document.getElementById("login-step-mfa").classList.remove("hidden");
-      document.getElementById("login-mfa-code").value = "";
-      document.getElementById("login-mfa-code").focus();
-      return;
-    }
-    document.getElementById("login-password").value = "";
-    state.adminMfaVerified = false;
-    await bootstrap();
   };
 
   document.getElementById("btn-login-mfa-back").onclick = () => {
@@ -1332,14 +2378,63 @@ document.addEventListener("DOMContentLoaded", () => {
     showLoginScreen();
   };
 
-  // Admin Sub-Tabs (Student Visibility vs Authenticator/Password)
+  // Logged-in Student Password Change (Security Code only — NO MFA)
+  const btnStudentChangePw = document.getElementById("btn-student-change-pw");
+  if (btnStudentChangePw) {
+    btnStudentChangePw.onclick = () => {
+      document.getElementById("spw-security-code").value = "";
+      document.getElementById("spw-new-password").value = "";
+      document.getElementById("spw-confirm-password").value = "";
+      document.getElementById("spw-msg").textContent = "";
+      openModal("modal-student-password");
+    };
+  }
+  const btnSaveStudentPw = document.getElementById("btn-save-student-password");
+  if (btnSaveStudentPw) {
+    btnSaveStudentPw.onclick = async () => {
+      const security_code = document.getElementById("spw-security-code").value.trim();
+      const new_password = document.getElementById("spw-new-password").value;
+      const confirm_password = document.getElementById("spw-confirm-password").value;
+      const msgEl = document.getElementById("spw-msg");
+      if (new_password !== confirm_password) {
+        msgEl.textContent = "New password and confirmation do not match.";
+        return;
+      }
+      const res = await api("/api/auth/student-reset-password", {
+        method: "POST",
+        body: JSON.stringify({
+          username: state.user?.username || "",
+          security_code,
+          new_password,
+          confirm_password,
+        }),
+      });
+      if (!res.ok) {
+        msgEl.textContent = res.error || "Could not update password.";
+        return;
+      }
+      closeModal("modal-student-password");
+      showToast(res.message || "Password updated using your security code.", "success");
+    };
+  }
+
+  const btnRefreshStudents = document.getElementById("btn-refresh-students");
+  if (btnRefreshStudents) {
+    btnRefreshStudents.onclick = () => loadAdminStudents();
+  }
+
+  // Admin Sub-Tabs (Student Visibility vs Registered Students vs Authenticator/Password)
   document.querySelectorAll(".tab-btn[data-admintab]").forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll(".tab-btn[data-admintab]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      document.getElementById("admin-panel-visibility").classList.toggle("hidden", btn.dataset.admintab !== "visibility");
-      document.getElementById("admin-panel-security").classList.toggle("hidden", btn.dataset.admintab !== "security");
-      if (btn.dataset.admintab === "security") syncAdminSecurityUI();
+      const tab = btn.dataset.admintab;
+      document.getElementById("admin-panel-visibility").classList.toggle("hidden", tab !== "visibility");
+      const studentsPanel = document.getElementById("admin-panel-students");
+      if (studentsPanel) studentsPanel.classList.toggle("hidden", tab !== "students");
+      document.getElementById("admin-panel-security").classList.toggle("hidden", tab !== "security");
+      if (tab === "students") loadAdminStudents();
+      if (tab === "security") syncAdminSecurityUI();
     };
   });
 
@@ -1350,19 +2445,21 @@ document.addEventListener("DOMContentLoaded", () => {
       body: JSON.stringify({ permissions: state.permissions }),
     });
     if (!res.ok) {
-      alert(res.error || "Could not save student visibility settings.");
+      showToast(res.error || "Could not save student visibility settings.", "error");
       return;
     }
     state.permissions = res.permissions || state.permissions;
     document.getElementById("visibility-status-msg").textContent = "Saved! Student tab and feature permissions updated.";
     renderStudentVisibilityUI();
+    loadAdminView();
+    showToast("Student visibility permissions saved.", "success");
   };
 
   // Admin Authenticator MFA Setup / Enable / Disable
   document.getElementById("btn-mfa-setup").onclick = async () => {
     const res = await api("/api/auth/mfa/setup", { method: "POST", body: JSON.stringify({}) });
     if (!res.ok) {
-      alert(res.error || "Could not initialize Authenticator setup.");
+      showToast(res.error || "Could not initialize Authenticator setup.", "error");
       return;
     }
     document.getElementById("mfa-setup-box").classList.remove("hidden");
@@ -1386,6 +2483,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("mfa-setup-box").classList.add("hidden");
     document.getElementById("mfa-msg").textContent = "Authenticator MFA is now ENABLED! Password change & Admin login are now MFA protected.";
     syncAdminSecurityUI();
+    showToast("Authenticator MFA enabled.", "success");
   };
   document.getElementById("mfa-enable-code").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
@@ -1411,6 +2509,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("mfa-disable-code").value = "";
     document.getElementById("mfa-msg").textContent = "Authenticator MFA disabled.";
     syncAdminSecurityUI();
+    showToast("Authenticator MFA disabled.", "info");
   };
 
   // Change Admin Password (Step 1: Verify MFA First -> Step 2: Change Password)
@@ -1456,22 +2555,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("cpw-mfa-code").value = "";
     document.getElementById("cpw-msg").textContent = res.message || "Admin password updated (salted hash stored).";
     syncAdminSecurityUI();
-  };
-
-  document.getElementById("btn-reset-student-pw").onclick = async () => {
-    const new_password = document.getElementById("stu-new-pw").value;
-    const mfa_code = document.getElementById("stu-mfa-code").value.trim();
-    const res = await api("/api/admin/reset-student-password", {
-      method: "POST",
-      body: JSON.stringify({ new_password, mfa_code }),
-    });
-    document.getElementById("stu-pw-msg").textContent = res.ok
-      ? (res.message || "Student password updated.")
-      : (res.error || "Could not update student password.");
-    if (res.ok) {
-      document.getElementById("stu-new-pw").value = "";
-      document.getElementById("stu-mfa-code").value = "";
-    }
+    showToast("Admin password updated securely.", "success");
   };
 
   // Move Practice Question Modal
@@ -1495,12 +2579,13 @@ document.addEventListener("DOMContentLoaded", () => {
       body: JSON.stringify({ chapter_number, topic_name }),
     });
     if (!res.ok) {
-      alert(res.error || "Could not move question.");
+      showToast(res.error || "Could not move question.", "error");
       return;
     }
     closeModal("modal-move-practice");
     state.movingPracticeQuestion = null;
     await loadPracticeView();
+    showToast("Question moved successfully.", "success");
   };
 
   document.querySelectorAll(".sb-btn[data-view]").forEach((btn) => {
@@ -1511,6 +2596,9 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.onclick = () => {
       document.querySelectorAll(".tab-btn[data-testtab]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
+      document.querySelectorAll(".tab-btn[data-testtab]").forEach((b) => {
+        b.setAttribute("aria-selected", String(b === btn));
+      });
       document.getElementById("preview-paper").classList.toggle("hidden", btn.dataset.testtab !== "paper");
       document.getElementById("preview-key").classList.toggle("hidden", btn.dataset.testtab !== "key");
     };
@@ -1521,6 +2609,7 @@ document.addEventListener("DOMContentLoaded", () => {
       method: "POST",
       body: JSON.stringify({ daily_scrape_enabled: e.target.checked }),
     });
+    showToast(`Daily auto-scrape ${e.target.checked ? "enabled" : "paused"}.`, "success");
   };
 
   document.getElementById("btn-check-now").onclick = async () => {
@@ -1534,6 +2623,7 @@ document.addEventListener("DOMContentLoaded", () => {
         hideProgress();
         await bootstrap();
         if (state.view === "biek") loadBiekView();
+        showToast("BIEK check finished.", "success");
       }
     }, 1500);
   };
@@ -1542,6 +2632,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await api("/api/biek/mark-all-seen", { method: "POST" });
     await bootstrap();
     loadBiekView();
+    showToast("All BIEK updates marked as seen.", "success");
   };
 
   // Practice filters
@@ -1549,53 +2640,34 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById(id).onchange = loadPracticeQuestions;
   });
   document.getElementById("prac-search").oninput = loadPracticeQuestions;
-
-  document.getElementById("btn-upload-practice-pdf").onclick = () => {
-    document.getElementById("prac-pdf-input").click();
-  };
-  document.getElementById("prac-pdf-input").onchange = async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    showProgress(`Extracting questions from ${file.name}...`, 60);
-    const resBox = document.getElementById("prac-upload-result");
+  document.getElementById("btn-generate-more").onclick = async () => {
+    if (!state.practiceTopic) return;
+    const type = document.getElementById("prac-type-filter").value;
+    if (type === "all") return;
+    const button = document.getElementById("btn-generate-more");
+    const btnLabel = button.querySelector("span") || button;
+    button.disabled = true;
+    btnLabel.textContent = "AI is preparing questions…";
     try {
-      const r = await fetch("/api/practice/upload-pdf", {
+      const result = await api("/api/practice/generate-more", {
         method: "POST",
-        headers: {
-          "X-Filename": encodeURIComponent(file.name),
-          "Content-Type": "application/pdf",
-        },
-        body: file,
+        body: JSON.stringify({
+          chapter_number: Number(state.practiceChapterNum),
+          topic_name: state.practiceTopic,
+          question_type: type,
+        }),
       });
-      const res = await r.json();
-      hideProgress();
-      if (!res.ok) {
-        alert(res.error || "Could not extract questions from PDF.");
+      if (!result.ok) {
+        showToast(result.error || "Could not generate questions.", "error");
         return;
       }
-      const chSummary = Object.entries(res.by_chapter || {})
-        .map(([ch, cnt]) => `${ch}: ${cnt}`)
-        .join(" &bull; ");
-      resBox.classList.remove("hidden");
-      resBox.innerHTML = `
-        <div class="row-between">
-          <div>
-            <strong>PDF Extracted: ${esc(file.name)}</strong>
-            <div class="muted">Found ${res.total_extracted} question(s) &rarr; added ${res.added_practice} to Practise Questions &amp; classified into chapters (${chSummary || "General"}).</div>
-          </div>
-          <button class="btn btn-sm" onclick="this.closest('.card').classList.add('hidden')">Dismiss</button>
-        </div>
-      `;
-      document.getElementById("practice-imports-panel").classList.remove("hidden");
-      document.getElementById("btn-practice-imports").setAttribute("aria-expanded", "true");
-      await loadPracticeImports();
-      await bootstrap();
-      loadPracticeView();
+      state.generatedPracticeQuestions = result.questions || [];
+      renderGeneratedQuestions();
     } catch (err) {
-      hideProgress();
-      alert(`Failed to upload PDF: ${err.message || err}`);
+      showToast(`Could not generate questions: ${err.message || err}`, "error");
     } finally {
-      e.target.value = "";
+      button.disabled = false;
+      btnLabel.textContent = "Generate more questions";
     }
   };
 
@@ -1607,42 +2679,102 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.value === "__custom__") document.getElementById("ap-custom-topic").focus();
   };
   document.getElementById("btn-add-practice").onclick = () => openPracticeEditor(null);
-  document.getElementById("btn-practice-imports").onclick = async () => {
-    const panel = document.getElementById("practice-imports-panel");
-    const open = panel.classList.toggle("hidden") === false;
-    document.getElementById("btn-practice-imports").setAttribute("aria-expanded", String(open));
-    if (open) await loadPracticeImports();
-  };
-  document.getElementById("btn-refresh-practice-imports").onclick = loadPracticeImports;
+  document.getElementById("btn-add-question-row").onclick = () => addPracticeQuestionRow();
   document.getElementById("btn-save-practice").onclick = async () => {
-    const payload = {
-      chapter_number: Number(document.getElementById("ap-chapter").value),
-      topic_name: document.getElementById("ap-topic").value === "__custom__"
-        ? document.getElementById("ap-custom-topic").value.trim()
-        : document.getElementById("ap-topic").value,
-      category: document.getElementById("ap-category").value,
-      question_type: document.getElementById("ap-type").value,
-      question_text: document.getElementById("ap-question").value,
-      answer_or_code: document.getElementById("ap-answer").value,
-      options: document.getElementById("ap-options").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
-    };
-    const url = state.editingPracticeQuestionId
-      ? `/api/practice/questions/${state.editingPracticeQuestionId}/update`
-      : "/api/practice/add";
-    const res = await api(url, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      alert(res.error || "Could not save question. It may already exist.");
+    const chapter_number = Number(document.getElementById("ap-chapter").value);
+    const topicSelect = document.getElementById("ap-topic").value;
+    const topic_name = topicSelect === "__custom__"
+      ? document.getElementById("ap-custom-topic").value.trim()
+      : topicSelect;
+    const category = document.getElementById("ap-category").value;
+    const question_type = document.getElementById("ap-type").value;
+    const entries = Array.from(document.querySelectorAll("#ap-question-rows .practice-question-entry")).map((el) => ({
+      el,
+      question_text: el.querySelector(".ap-row-question").value.trim(),
+      answer_or_code: el.querySelector(".ap-row-answer").value.trim(),
+      options: question_type === "MCQ"
+        ? el.querySelector(".ap-row-options").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
+        : [],
+    }));
+    if (!Number.isFinite(chapter_number) || !topic_name) {
+      showToast("Select a chapter and topic first.", "error");
       return;
     }
-    closeModal("modal-add-practice");
-    state.editingPracticeQuestionId = null;
-    document.getElementById("ap-question").value = "";
-    document.getElementById("ap-answer").value = "";
-    document.getElementById("ap-options").value = "";
-    await loadPracticeView();
+    const blankIndex = entries.findIndex((entry) => !entry.question_text);
+    if (blankIndex >= 0) {
+      showToast(`Enter the text for Question ${blankIndex + 1}.`, "error");
+      entries[blankIndex].el.querySelector(".ap-row-question").focus();
+      return;
+    }
+    if (question_type === "MCQ") {
+      const invalidIndex = entries.findIndex((entry) => entry.options.length < 2);
+      if (invalidIndex >= 0) {
+        showToast(`Add at least two options for MCQ Question ${invalidIndex + 1}.`, "error");
+        entries[invalidIndex].el.querySelector(".ap-row-options").focus();
+        return;
+      }
+    }
+
+    const saveButton = document.getElementById("btn-save-practice");
+    saveButton.disabled = true;
+    saveButton.textContent = entries.some((x) => !x.answer_or_code)
+      ? "Saving & Generating Answers…"
+      : "Saving…";
+    let added = 0;
+    let aiCount = 0;
+    let lastAiWarning = "";
+    const failures = [];
+    try {
+      for (const [index, entry] of entries.entries()) {
+        const payload = {
+          chapter_number,
+          topic_name,
+          category,
+          question_type,
+          question_text: entry.question_text,
+          answer_or_code: entry.answer_or_code,
+          options: entry.options,
+          marks: question_type === "MCQ" ? 1 : question_type === "Long" ? 10 : 3,
+        };
+        const url = state.editingPracticeQuestionId
+          ? `/api/practice/questions/${state.editingPracticeQuestionId}/update`
+          : "/api/practice/add";
+        const res = await api(url, { method: "POST", body: JSON.stringify(payload) });
+        if (res.ok) {
+          added++;
+          if (res.ai_generated) aiCount++;
+          if (res.ai_warning) lastAiWarning = res.ai_warning;
+          entry.saved = true;
+        } else {
+          failures.push(`Question ${index + 1}: ${res.error || "already exists or could not be saved"}`);
+        }
+      }
+    } catch (err) {
+      failures.push(err.message || "Connection error while saving.");
+    } finally {
+      saveButton.disabled = false;
+      saveButton.textContent = state.editingPracticeQuestionId ? "Save Changes" : "Save Questions";
+    }
+
+    if (added === entries.length && failures.length === 0) {
+      closeModal("modal-add-practice");
+      state.editingPracticeQuestionId = null;
+      await loadPracticeView();
+      if (aiCount > 0) {
+        showToast(`Saved ${added} question(s) with ${aiCount} OpenAI answer(s) using saved criteria.`, "success");
+      } else if (lastAiWarning) {
+        showToast(`Saved ${added} question(s). OpenAI note: ${lastAiWarning}`, "info");
+      } else {
+        showToast(`Saved ${added} question(s).`, "success");
+      }
+      return;
+    }
+    if (added > 0) {
+      entries.filter((entry) => entry.saved).forEach((entry) => entry.el.remove());
+      renumberPracticeQuestionRows();
+      await loadPracticeView();
+    }
+    showToast(`${added} question(s) saved. ${failures[0] || "Check remaining items."}`, "error");
   };
 
   // BIEK filters
@@ -1661,6 +2793,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     await bootstrap();
     loadChapterView(state.currentChapterId);
+    showToast("Chapter bookmark updated.", "success");
   };
 
   document.getElementById("btn-ch-toggle-sols").onclick = () => {
@@ -1672,14 +2805,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn-ch-export-docx").onclick = () => {
     if (!state.currentChapterId) {
-      alert("Select a chapter first.");
+      showToast("Select a chapter first.", "error");
       return;
     }
     downloadFileFromPost("/api/export/chapter", { chapter_id: state.currentChapterId, format: "docx" }, "Chapter_Exercises.docx", "ch-download-bar");
   };
   document.getElementById("btn-ch-export-pdf").onclick = () => {
     if (!state.currentChapterId) {
-      alert("Select a chapter first.");
+      showToast("Select a chapter first.", "error");
       return;
     }
     downloadFileFromPost("/api/export/chapter", { chapter_id: state.currentChapterId, format: "pdf" }, "Chapter_Exercises.pdf", "ch-download-bar");
@@ -1699,7 +2832,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }),
     });
     if (!res.ok) {
-      alert(res.error || "Could not load PDF");
+      showToast(res.error || "Could not load PDF", "error");
       return;
     }
     closeModal("modal-book");
@@ -1712,11 +2845,12 @@ document.addEventListener("DOMContentLoaded", () => {
       body: JSON.stringify({ toc_text: document.getElementById("modal-toc-text").value }),
     });
     if (!res.ok) {
-      alert(res.error || "Could not parse TOC");
+      showToast(res.error || "Could not parse TOC", "error");
       return;
     }
     closeModal("modal-book");
     await bootstrap();
+    showToast("Chapters built from Table of Contents.", "success");
   };
 
   // Sources Modal
@@ -1729,7 +2863,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const name = document.getElementById("src-new-name").value.trim();
     const url = document.getElementById("src-new-url").value.trim();
     if (!name || !url.startsWith("http")) {
-      alert("Enter a name and valid http/https URL.");
+      showToast("Enter a name and valid http/https URL.", "error");
       return;
     }
     state.sourcesConfig.sources.push({
@@ -1749,9 +2883,17 @@ document.addEventListener("DOMContentLoaded", () => {
       body: JSON.stringify({ sources: state.sourcesConfig.sources }),
     });
     closeModal("modal-sources");
+    showToast("Scraper sources saved.", "success");
   };
 
   // Make a Test (Chapters + Topics -> Model 2027 format)
+  document.getElementById("btn-model-solutions-pdf").onclick = () =>
+    downloadFileFromPost(
+      "/api/export/model-solutions",
+      { format: "pdf" },
+      "Model_Paper_Solutions.pdf",
+    );
+
   document.getElementById("btn-test-all").onclick = () => {
     document.querySelectorAll(".test-ch-master, .test-topic-chk").forEach((el) => (el.checked = true));
   };
@@ -1760,22 +2902,90 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   document.getElementById("btn-generate-test").onclick = async () => {
-    const res = await api("/api/test/generate", {
-      method: "POST",
-      body: JSON.stringify(getTestPayload()),
-    });
+    const generateButton = document.getElementById("btn-generate-test");
+    generateButton.disabled = true;
+    generateButton.textContent = "Generating papers…";
+    let res;
+    try {
+      res = await api("/api/test/generate", {
+        method: "POST",
+        body: JSON.stringify(getTestPayload()),
+      });
+    } catch (err) {
+      showToast(`Could not generate the paper: ${err.message || err}`, "error");
+      return;
+    } finally {
+      generateButton.disabled = false;
+      generateButton.textContent = "Generate Paper";
+    }
     if (!res.ok) {
-      alert(res.error || "Please select at least one chapter or topic.");
+      showToast(res.error || "Please select at least one chapter or topic.", "error");
       return;
     }
-    document.getElementById("preview-paper").innerHTML = stripLegacyModelBanner(res.paper_html);
-    document.getElementById("preview-key").innerHTML = res.key_html;
+    state.testPapers = res.papers || [{
+      paper_html: res.paper_html,
+      key_html: res.key_html,
+      total_marks: res.total_marks,
+    }];
+    state.activeTestPaperIndex = 0;
+    recordTestTaken();
+    renderGeneratedPapers(res.can_view_key);
+    showToast(`Generated ${state.testPapers.length} paper(s) cleanly.`, "success");
   };
   document.getElementById("btn-test-docx").onclick = () =>
-    downloadFileFromPost("/api/export/test", { ...getTestPayload(), format: "docx" }, "Class_XI_CS_Paper.docx", "test-download-bar");
+    downloadFileFromPost("/api/export/test", { ...getTestPayload(), paper_index: state.activeTestPaperIndex, format: "docx" }, `Class_XI_CS_Paper_${String(state.activeTestPaperIndex + 1).padStart(2, "0")}.docx`, "test-download-bar");
   document.getElementById("btn-test-pdf").onclick = () =>
-    downloadFileFromPost("/api/export/test", { ...getTestPayload(), format: "pdf" }, "Class_XI_CS_Paper.pdf", "test-download-bar");
+    downloadFileFromPost("/api/export/test", { ...getTestPayload(), paper_index: state.activeTestPaperIndex, format: "pdf" }, `Class_XI_CS_Paper_${String(state.activeTestPaperIndex + 1).padStart(2, "0")}.pdf`, "test-download-bar");
 });
+
+function renderGeneratedPapers(canViewKey = canFeature("test", "show_answer_key")) {
+  const papers = state.testPapers || [];
+  const nav = document.getElementById("generated-papers-nav");
+  const tabs = document.getElementById("generated-paper-tabs");
+  const downloads = document.getElementById("generated-paper-downloads");
+  nav.classList.toggle("hidden", papers.length === 0);
+  tabs.innerHTML = "";
+  downloads.innerHTML = "";
+  const canExport = canFeature("test", "export_files");
+
+  papers.forEach((paper, index) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = `tab-btn${index === state.activeTestPaperIndex ? " active" : ""}`;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", String(index === state.activeTestPaperIndex));
+    tab.textContent = `Paper ${index + 1}`;
+    tab.onclick = () => {
+      state.activeTestPaperIndex = index;
+      renderGeneratedPapers(canViewKey);
+    };
+    tabs.appendChild(tab);
+
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "btn btn-sm";
+    download.textContent = `Download Paper ${index + 1} PDF`;
+    download.classList.toggle("hidden", !canExport);
+    download.onclick = () => downloadFileFromPost(
+      "/api/export/test",
+      { ...getTestPayload(), paper_index: index, format: "pdf" },
+      `Class_XI_CS_Paper_${String(index + 1).padStart(2, "0")}.pdf`,
+      "test-download-bar",
+    );
+    downloads.appendChild(download);
+  });
+
+  const active = papers[state.activeTestPaperIndex];
+  if (!active) return;
+  document.getElementById("preview-paper").innerHTML = stripLegacyModelBanner(active.paper_html || "");
+  document.getElementById("preview-key").innerHTML = canViewKey
+    ? (active.key_html || "<p class=\"muted\">No answer key is available for this paper.</p>")
+    : "";
+  const selectedView = document.querySelector(".tab-btn[data-testtab].active")?.dataset.testtab || "paper";
+  document.getElementById("preview-paper").classList.toggle("hidden", selectedView !== "paper");
+  document.getElementById("preview-key").classList.toggle("hidden", selectedView !== "key" || !canViewKey);
+  document.getElementById("tab-test-paper").textContent = `Paper ${state.activeTestPaperIndex + 1} (${active.total_marks || 75} Marks)`;
+}
 
 function renderSourcesModal() {
   const list = document.getElementById("sources-list");
@@ -1784,8 +2994,9 @@ function renderSourcesModal() {
     const row = document.createElement("div");
     row.className = "card";
     row.innerHTML = `
-      <label class="toggle-chip">
+      <label class="toggle-chip toggle-switch-chip">
         <input type="checkbox" ${src.enabled ? "checked" : ""} />
+        <span class="switch-slider" aria-hidden="true"></span>
         <span><strong>${esc(src.name)}</strong> (${esc(src.base_url)})</span>
       </label>
     `;
@@ -1804,12 +3015,15 @@ function getTestPayload() {
   const chapter_numbers = Array.from(document.querySelectorAll(".test-ch-master:checked")).map((el) =>
     Number(el.dataset.ch)
   );
+  const sources = Array.from(document.querySelectorAll(".test-source-chk:checked")).map((el) => el.value);
   return {
     institute: document.getElementById("test-institute").value,
     title: document.getElementById("test-title").value,
     teacher_name: document.getElementById("test-teacher").value,
+    paper_count: Number(document.getElementById("test-paper-count").value || 1),
     topics,
     chapter_numbers,
+    sources: sources.length ? sources : ["exercise", "practice", "model_paper"],
     shuffle: document.getElementById("test-shuffle").checked,
   };
 }
@@ -1822,7 +3036,7 @@ function pollBookImport() {
     if (!st.running) {
       clearInterval(timer);
       hideProgress();
-      if (st.last_error) alert(st.last_error);
+      if (st.last_error) showToast(st.last_error, "error");
       await bootstrap();
     }
   }, 1000);

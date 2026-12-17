@@ -5,9 +5,23 @@ venv/
 # Python cache
 __pycache__/
 *.pyc
+*.pyo
 
-# Environment variables
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
 
 # IDE files
 .vscode/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Local cache
+cache/
+
+# Large local PDF
+Computer 11th Complete_compressed.pdf

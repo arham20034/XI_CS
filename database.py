@@ -8,9 +8,13 @@ with Theory vs Coding), and daily scrape logs.
 from __future__ import annotations
 
 import json
+import hashlib
+import os
+import re
 import secrets
 import sqlite3
 import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -25,23 +29,128 @@ from auth_manager import (
 from question_parser import compute_question_hash
 
 
+def _postgres_placeholders(sql: str) -> str:
+    """Translate SQLite's ? parameters without changing quoted string literals."""
+    output: List[str] = []
+    quote = ""
+    i = 0
+    while i < len(sql):
+        char = sql[i]
+        if quote:
+            output.append(char)
+            if char == quote:
+                if i + 1 < len(sql) and sql[i + 1] == quote:
+                    output.append(sql[i + 1])
+                    i += 1
+                else:
+                    quote = ""
+        elif char in ("'", '"'):
+            quote = char
+            output.append(char)
+        elif char == "?":
+            output.append("%s")
+        else:
+            output.append(char)
+        i += 1
+    return "".join(output)
+
+
+class _PostgresCursor:
+    def __init__(self, connection: "_PostgresConnection", cursor: Any) -> None:
+        self.connection = connection
+        self.cursor = cursor
+
+    def execute(self, sql: str, params: tuple = ()) -> "_PostgresCursor":
+        sql = re.sub(r"\bINTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT\b", "BIGSERIAL PRIMARY KEY", sql, flags=re.I)
+        sql = re.sub(r"\bINTEGER\b", "BIGINT", sql, flags=re.I)
+        sql = _postgres_placeholders(sql)
+        if sql.lstrip().upper().startswith("PRAGMA "):
+            return self
+        try:
+            self.cursor.execute(sql, params)
+        except self.connection.psycopg.IntegrityError as exc:
+            raise sqlite3.IntegrityError(str(exc)) from exc
+        return self
+
+    def executescript(self, script: str) -> None:
+        for statement in script.split(";"):
+            if statement.strip():
+                self.execute(statement)
+
+    def fetchone(self) -> Any:
+        return self.cursor.fetchone()
+
+    def fetchall(self) -> Any:
+        return self.cursor.fetchall()
+
+    def __iter__(self):
+        return iter(self.cursor)
+
+    @property
+    def rowcount(self) -> int:
+        return self.cursor.rowcount
+
+    @property
+    def lastrowid(self) -> int:
+        row = self.connection.execute("SELECT LASTVAL() AS id").fetchone()
+        return int(row["id"])
+
+
+class _PostgresConnection:
+    def __init__(self, dsn: str) -> None:
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as exc:
+            raise RuntimeError("Install psycopg[binary] to use Supabase Postgres.") from exc
+        self.psycopg = psycopg
+        self.raw = psycopg.connect(dsn, row_factory=dict_row, autocommit=False)
+
+    def execute(self, sql: str, params: tuple = ()) -> _PostgresCursor:
+        return _PostgresCursor(self, self.raw.cursor()).execute(sql, params)
+
+    def cursor(self) -> _PostgresCursor:
+        return _PostgresCursor(self, self.raw.cursor())
+
+    def commit(self) -> None:
+        self.raw.commit()
+
+    def rollback(self) -> None:
+        self.raw.rollback()
+
+    def close(self) -> None:
+        self.raw.close()
+
+
 def _now_iso() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
 class Database:
-    """SQLite wrapper with a reentrant lock so web requests and daily background threads stay safe."""
+    """Thread-safe SQLite or Supabase Postgres storage layer."""
 
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, *, seed_users: bool = True) -> None:
         self.db_path = Path(db_path)
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(
-            str(self.db_path),
-            check_same_thread=False,
-            timeout=30.0,
-        )
-        self._conn.row_factory = sqlite3.Row
+        self._seed_users = seed_users
+        database_url = os.environ.get("SUPABASE_DATABASE_URL") or os.environ.get("DATABASE_URL", "")
+        self._is_postgres = bool(database_url)
+        if os.environ.get("VERCEL") and not database_url:
+            raise RuntimeError("Set SUPABASE_DATABASE_URL in Vercel before deploying the application API.")
+        if self._is_postgres:
+            self._conn = _PostgresConnection(database_url)
+        else:
+            self._conn = sqlite3.connect(
+                str(self.db_path),
+                check_same_thread=False,
+                timeout=30.0,
+            )
+            self._conn.row_factory = sqlite3.Row
         self._init_schema()
+
+    @property
+    def is_postgres(self) -> bool:
+        return self._is_postgres
 
     def close(self) -> None:
         with self._lock:
@@ -171,6 +280,8 @@ class Database:
                     username TEXT UNIQUE NOT NULL,
                     role TEXT NOT NULL,
                     password_hash TEXT NOT NULL,
+                    center_name TEXT DEFAULT '',
+                    security_code_hash TEXT DEFAULT '',
                     mfa_secret TEXT DEFAULT '',
                     mfa_pending_secret TEXT DEFAULT '',
                     mfa_enabled INTEGER NOT NULL DEFAULT 0,
@@ -188,6 +299,12 @@ class Database:
                     expires_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS mfa_challenges (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    expires_at DOUBLE PRECISION NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS student_announcements (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     biek_item_id INTEGER UNIQUE,
@@ -202,20 +319,74 @@ class Database:
                 """
             )
             # Safe migration for existing databases created before category/topic_name columns
-            cols = {
-                r["name"]
-                for r in cur.execute("PRAGMA table_info(questions)").fetchall()
-            }
+            if self._is_postgres:
+                cols = {
+                    r["column_name"]
+                    for r in cur.execute(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_schema = current_schema() AND table_name = 'questions'"
+                    ).fetchall()
+                }
+            else:
+                cols = {
+                    r["name"]
+                    for r in cur.execute("PRAGMA table_info(questions)").fetchall()
+                }
             if "category" not in cols:
-                cur.execute("ALTER TABLE questions ADD COLUMN category TEXT DEFAULT 'Theory'")
+                cur.execute(
+                    "ALTER TABLE questions ADD COLUMN "
+                    + ("IF NOT EXISTS " if self._is_postgres else "")
+                    + "category TEXT DEFAULT 'Theory'"
+                )
             if "topic_name" not in cols:
-                cur.execute("ALTER TABLE questions ADD COLUMN topic_name TEXT DEFAULT ''")
+                cur.execute(
+                    "ALTER TABLE questions ADD COLUMN "
+                    + ("IF NOT EXISTS " if self._is_postgres else "")
+                    + "topic_name TEXT DEFAULT ''"
+                )
+            if self._is_postgres:
+                user_cols = {
+                    r["column_name"]
+                    for r in cur.execute(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_schema = current_schema() AND table_name = 'users'"
+                    ).fetchall()
+                }
+            else:
+                user_cols = {
+                    r["name"]
+                    for r in cur.execute("PRAGMA table_info(users)").fetchall()
+                }
+            if "center_name" not in user_cols:
+                cur.execute(
+                    "ALTER TABLE users ADD COLUMN "
+                    + ("IF NOT EXISTS " if self._is_postgres else "")
+                    + "center_name TEXT DEFAULT ''"
+                )
+            if "security_code_hash" not in user_cols:
+                cur.execute(
+                    "ALTER TABLE users ADD COLUMN "
+                    + ("IF NOT EXISTS " if self._is_postgres else "")
+                    + "security_code_hash TEXT DEFAULT ''"
+                )
+            if self._is_postgres:
+                expiry_col = cur.execute(
+                    "SELECT data_type FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = 'mfa_challenges' "
+                    "AND column_name = 'expires_at'"
+                ).fetchone()
+                if expiry_col and expiry_col["data_type"] == "real":
+                    cur.execute(
+                        "ALTER TABLE mfa_challenges ALTER COLUMN expires_at "
+                        "TYPE DOUBLE PRECISION USING expires_at::DOUBLE PRECISION"
+                    )
             cur.execute(
                 "DELETE FROM scrape_logs WHERE id NOT IN "
                 "(SELECT id FROM scrape_logs ORDER BY id DESC LIMIT 1)"
             )
             self._conn.commit()
-        self.ensure_default_users()
+        if self._seed_users:
+            self.ensure_default_users()
 
     # ------------------------------------------------------------------
     # App state & Scrape Logs
@@ -787,6 +958,50 @@ class Database:
                 out.append(d)
             return out
 
+    def delete_student_user(self, user_id: int) -> Tuple[bool, str]:
+        """Remove a registered student account and invalidate all of its sessions."""
+        uid = int(user_id)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, username, role FROM users WHERE id = ?",
+                (uid,),
+            ).fetchone()
+            if not row:
+                return False, "Student account not found."
+            if str(row["role"] or "").lower() != "student":
+                return False, "Only student accounts can be removed."
+            uname = str(row["username"] or "")
+            self._conn.execute("DELETE FROM auth_sessions WHERE user_id = ?", (uid,))
+            self._conn.execute("DELETE FROM users WHERE id = ? AND role = 'student'", (uid,))
+            self._conn.commit()
+        return True, f"Removed student account '{uname}'."
+
+    def split_legacy_control_topics(self, chapter_number: int) -> None:
+        """Move old combined Chapter 3 control questions into the new topic groups."""
+        selection_topic = "Selection (if, if-else & if-elif-else)"
+        loops_topic = "Loops (while, for & do-while)"
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, question_text FROM practice_questions WHERE chapter_number = ? AND topic_name = ?",
+                (int(chapter_number), "Control Structures (Selection & Loops)"),
+            ).fetchall()
+            for row in rows:
+                text = str(row["question_text"] or "").lower()
+                topic = loops_topic if any(k in text for k in ("loop", "for ", "while", "repetition", "prime number", "even numbers", "continue", "break")) else selection_topic
+                digest = hashlib.sha256(f"{int(chapter_number)}|{topic.lower()}|{text.strip()}".encode("utf-8")).hexdigest()[:24]
+                exists = self._conn.execute(
+                    "SELECT id FROM practice_questions WHERE normalized_hash = ? AND id <> ?",
+                    (digest, row["id"]),
+                ).fetchone()
+                if exists:
+                    self._conn.execute("DELETE FROM practice_questions WHERE id = ?", (row["id"],))
+                else:
+                    self._conn.execute(
+                        "UPDATE practice_questions SET topic_name = ?, normalized_hash = ? WHERE id = ?",
+                        (topic, digest, row["id"]),
+                    )
+            self._conn.commit()
+
     def count_unsorted_questions(self) -> int:
         with self._lock:
             row = self._conn.execute(
@@ -833,6 +1048,50 @@ class Database:
     # ------------------------------------------------------------------
     # Practise Questions (Chapters -> Topics -> Theory & Coding)
     # ------------------------------------------------------------------
+    def get_practice_question(self, question_id: int) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM practice_questions WHERE id = ?", (int(question_id),)
+            ).fetchone()
+            if not row:
+                return None
+            question = dict(row)
+            question["options"] = json.loads(question.pop("options_json") or "[]")
+            return question
+
+    def update_practice_question_solution(self, question_id: int, answer: str) -> bool:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT question_text, topic_name FROM practice_questions WHERE id = ?",
+                (int(question_id),),
+            ).fetchone()
+            if not row:
+                return False
+            self._conn.execute(
+                "UPDATE practice_questions SET answer_or_code = ? WHERE id = ?",
+                (answer.strip(), int(question_id)),
+            )
+            self._conn.execute(
+                """
+                UPDATE questions SET answer_text = ?
+                WHERE question_text = ? AND topic_name = ?
+                  AND source_type IN ('book_exercise', 'book_practice', 'biek_paper')
+                """,
+                (answer.strip(), row["question_text"], row["topic_name"]),
+            )
+            self._conn.commit()
+            return True
+
+    def update_question_solution(self, question_id: int, answer: str) -> bool:
+        """Persist a normalized solution for a source question."""
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE questions SET answer_text = ? WHERE id = ?",
+                (answer.strip(), int(question_id)),
+            )
+            self._conn.commit()
+            return bool(cur.rowcount)
+
     def add_practice_question_if_unique(self, pq: Dict[str, Any]) -> Optional[int]:
         now = _now_iso()
         with self._lock:
@@ -1124,6 +1383,24 @@ class Database:
                 out.append(d)
             return out
 
+    def delete_student_user(self, user_id: int) -> Tuple[bool, str]:
+        """Remove a registered student account and invalidate all of its sessions."""
+        uid = int(user_id)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, username, role FROM users WHERE id = ?",
+                (uid,),
+            ).fetchone()
+            if not row:
+                return False, "Student account not found."
+            if str(row["role"] or "").lower() != "student":
+                return False, "Only student accounts can be removed."
+            uname = str(row["username"] or "")
+            self._conn.execute("DELETE FROM auth_sessions WHERE user_id = ?", (uid,))
+            self._conn.execute("DELETE FROM users WHERE id = ? AND role = 'student'", (uid,))
+            self._conn.commit()
+        return True, f"Removed student account '{uname}'."
+
     def clean_legacy_practice_and_model_rows(self) -> None:
         """
         Clean legacy misfiled practice/model rows (e.g. Ch 0 'Uploaded PDF Practice',
@@ -1140,9 +1417,10 @@ class Database:
                         'BIEK 2027 Caliber Practice',
                         'Computer Science I (New Book) Model Paper 2027 Onward'
                    )
-                   OR question_text LIKE '%\uf03d%'
-                   OR question_text LIKE '%\uf053%'
-                """
+                   OR question_text LIKE ?
+                   OR question_text LIKE ?
+                """,
+                ("%\uf03d%", "%\uf053%"),
             )
             self._conn.execute(
                 """
@@ -1160,18 +1438,63 @@ class Database:
         """Seed admin/admin and student/student using salted PBKDF2-SHA256 hashes."""
         now = _now_iso()
         with self._lock:
-            for uname, role, default_pw in (
-                ("admin", "admin", "admin"),
-                ("student", "student", "student"),
-            ):
+            if self._is_postgres:
+                existing = self._conn.execute("SELECT 1 FROM users LIMIT 1").fetchone()
+                if existing:
+                    self._conn.commit()
+                    return
+                initial_users = [
+                    ("admin", "admin", os.environ.get("ADMIN_INITIAL_PASSWORD", "")),
+                    ("student", "student", os.environ.get("STUDENT_INITIAL_PASSWORD", "")),
+                ]
+                if any(not password for _, _, password in initial_users):
+                    raise RuntimeError(
+                        "For a new Supabase database, set ADMIN_INITIAL_PASSWORD and "
+                        "STUDENT_INITIAL_PASSWORD, or migrate the existing local database first."
+                    )
+            else:
+                initial_users = [("admin", "admin", "admin"), ("student", "student", "student")]
+            for uname, role, default_pw in initial_users:
                 self._conn.execute(
                     """
-                    INSERT OR IGNORE INTO users
+                    INSERT INTO users
                         (username, role, password_hash, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(username) DO NOTHING
                     """,
                     (uname, role, hash_password(default_pw), now, now),
                 )
+            self._conn.commit()
+
+    def create_mfa_challenge(self, token: str, user_id: int, expires_at: float) -> None:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self._lock:
+            self._conn.execute("DELETE FROM mfa_challenges WHERE expires_at <= ?", (time.time(),))
+            self._conn.execute(
+                "INSERT INTO mfa_challenges(token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+                (token_hash, int(user_id), float(expires_at)),
+            )
+            self._conn.commit()
+
+    def get_mfa_challenge(self, token: str) -> Optional[Dict[str, Any]]:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT user_id, expires_at FROM mfa_challenges WHERE token_hash = ?",
+                (token_hash,),
+            ).fetchone()
+            if not row:
+                return None
+            if float(row["expires_at"]) <= time.time():
+                self._conn.execute("DELETE FROM mfa_challenges WHERE token_hash = ?", (token_hash,))
+                self._conn.commit()
+                return None
+            return dict(row)
+
+    def delete_mfa_challenge(self, token: str) -> None:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self._lock:
+            self._conn.execute("DELETE FROM mfa_challenges WHERE token_hash = ?", (token_hash,))
             self._conn.commit()
 
     def get_user(self, username: str) -> Optional[Dict[str, Any]]:
@@ -1233,6 +1556,125 @@ class Database:
             )
             self._conn.commit()
 
+    def create_student_user(
+        self, username: str, password: str, center_name: str, security_code: str
+    ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+        """Register a new student account with center name and hashed security code (MFA always disabled)."""
+        uname = (username or "").strip()
+        cname = (center_name or "").strip()
+        scode = (security_code or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", uname):
+            return (
+                False,
+                "Username must be 3–32 characters using letters, numbers, '.', '_' or '-'.",
+                None,
+            )
+        if uname.lower() == "admin":
+            return False, "That username is reserved.", None
+        if len(password or "") < 4:
+            return False, "Password must be at least 4 characters.", None
+        if len(cname) < 2 or len(cname) > 120:
+            return False, "Enter a valid Center Name (2–120 characters).", None
+        if len(scode) < 4 or len(scode) > 64:
+            return False, "Security code must be 4–64 characters.", None
+
+        now = _now_iso()
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT id FROM users WHERE LOWER(username) = LOWER(?)",
+                (uname,),
+            ).fetchone()
+            if existing:
+                return False, "That username is already taken. Please choose another or sign in.", None
+            cur = self._conn.execute(
+                """
+                INSERT INTO users (
+                    username, role, password_hash, center_name, security_code_hash,
+                    mfa_secret, mfa_pending_secret, mfa_enabled, created_at, updated_at
+                ) VALUES (?, 'student', ?, ?, ?, '', '', 0, ?, ?)
+                """,
+                (uname, hash_password(password), cname, hash_password(scode), now, now),
+            )
+            new_id = int(cur.lastrowid)
+            self._conn.commit()
+            user = self.get_user_by_id(new_id)
+            return True, "Account created. Please sign in.", user
+
+    def reset_student_password_with_security_code(
+        self,
+        username: str,
+        security_code: str,
+        new_password: str,
+        *,
+        clear_sessions: bool = True,
+    ) -> Tuple[bool, str]:
+        """Allow a student to change/reset their password after verifying their security code."""
+        uname = (username or "").strip()
+        scode = (security_code or "").strip()
+        if not uname or not scode:
+            return False, "Username and security code are required."
+        if len(new_password or "") < 4:
+            return False, "New password must be at least 4 characters."
+        user = self.get_user(uname)
+        if not user or user.get("role") != "student":
+            return False, "Invalid student username or security code."
+        sec_hash = str(user.get("security_code_hash") or "")
+        if not sec_hash:
+            return (
+                False,
+                "No security code is configured on this student account. Ask Admin to reset it or sign up a new account.",
+            )
+        if not verify_password(scode, sec_hash):
+            return False, "Incorrect security code."
+
+        with self._lock:
+            self._conn.execute(
+                "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+                (hash_password(new_password), _now_iso(), int(user["id"])),
+            )
+            if clear_sessions:
+                self._conn.execute("DELETE FROM auth_sessions WHERE user_id = ?", (int(user["id"]),))
+            self._conn.commit()
+        return True, "Password updated! You can now sign in with your new password."
+
+    def get_student_accounts(self) -> List[Dict[str, Any]]:
+        """List registered student accounts safely without exposing password or security hashes."""
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT id, username, COALESCE(center_name, '') AS center_name,
+                       CASE WHEN COALESCE(security_code_hash, '') <> '' THEN 1 ELSE 0 END AS has_security_code,
+                       created_at, updated_at
+                FROM users
+                WHERE role = 'student'
+                ORDER BY id DESC
+                """
+            ).fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["has_security_code"] = bool(d.get("has_security_code"))
+                out.append(d)
+            return out
+
+    def delete_student_user(self, user_id: int) -> Tuple[bool, str]:
+        """Remove a registered student account and invalidate all of its sessions."""
+        uid = int(user_id)
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, username, role FROM users WHERE id = ?",
+                (uid,),
+            ).fetchone()
+            if not row:
+                return False, "Student account not found."
+            if str(row["role"] or "").lower() != "student":
+                return False, "Only student accounts can be removed."
+            uname = str(row["username"] or "")
+            self._conn.execute("DELETE FROM auth_sessions WHERE user_id = ?", (uid,))
+            self._conn.execute("DELETE FROM users WHERE id = ? AND role = 'student'", (uid,))
+            self._conn.commit()
+        return True, f"Removed student account '{uname}'."
+
     def create_auth_session(self, user: Dict[str, Any], ttl_hours: int = 24) -> str:
         raw_token = secrets.token_urlsafe(32)
         tok_hash = hash_session_token(raw_token)
@@ -1260,7 +1702,7 @@ class Database:
         with self._lock:
             row = self._conn.execute(
                 """
-                SELECT s.*, u.mfa_enabled
+                SELECT s.*, u.mfa_enabled, COALESCE(u.center_name, '') AS center_name
                 FROM auth_sessions s
                 JOIN users u ON u.id = s.user_id
                 WHERE s.token_hash = ? AND s.expires_at > ?
@@ -1398,7 +1840,26 @@ class Database:
             rows = self._conn.execute(
                 "SELECT * FROM student_announcements ORDER BY published_at DESC, id DESC"
             ).fetchall()
-            return [dict(r) for r in rows]
+            announcements = [dict(r) for r in rows]
+            for announcement in announcements:
+                item_id = announcement.get("biek_item_id")
+                item = self.get_biek_item(int(item_id)) if item_id else None
+                pdf_url = ""
+                if item:
+                    if item.get("local_path"):
+                        pdf_url = f"/api/biek/{int(item_id)}/open-pdf"
+                    elif ".pdf" in str(item.get("url") or "").lower():
+                        pdf_url = str(item.get("url") or "")
+                announcement["pdf_url"] = pdf_url
+            return announcements
+
+    def is_biek_published_to_students(self, item_id: int) -> bool:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT 1 FROM student_announcements WHERE biek_item_id = ?",
+                (int(item_id),),
+            ).fetchone()
+            return row is not None
 
     def remove_student_announcement(self, announcement_id: int) -> bool:
         with self._lock:

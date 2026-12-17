@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tempfile
 import threading
 import time
 from datetime import datetime, timedelta
@@ -28,6 +29,7 @@ from classifier import (
     match_text_to_chapter,
 )
 from database import Database
+from cloud_storage import SupabaseStorage
 from pdf_extractor import extract_full_pdf_text
 from practice_bank import populate_practice_questions_for_chapters
 from question_parser import extract_slos_from_text, parse_questions_from_text
@@ -123,6 +125,7 @@ class PoliteScraper:
     def __init__(self, paths: AppPaths, db: Database) -> None:
         self.paths = paths
         self.db = db
+        self.storage = SupabaseStorage()
         self._last_request_ts = 0.0
 
     def _polite_wait(self, delay_seconds: float) -> None:
@@ -145,6 +148,17 @@ class PoliteScraper:
         timeout: int,
         delay: float,
     ) -> Tuple[Optional[str], bool, str]:
+        if getattr(self.paths, "cloud_only", self.paths.serverless):
+            # Cloud/Supabase mode: fetch without writing cache files locally.
+            self._polite_wait(delay)
+            try:
+                resp = requests.get(url, headers=dict(headers), timeout=timeout)
+                resp.raise_for_status()
+                resp.encoding = resp.apparent_encoding or "utf-8"
+                return resp.text, False, ""
+            except requests.exceptions.RequestException as exc:
+                return None, False, str(exc)
+
         html_path, meta_path = self._cache_paths(url)
         req_headers = dict(headers)
 
@@ -259,18 +273,41 @@ class PoliteScraper:
         custom_tesseract_path: str = "",
         progress_cb: ProgressCallback = None,
     ) -> Tuple[bool, str, int]:
+        if getattr(self.paths, "cloud_only", self.paths.serverless):
+            with tempfile.TemporaryDirectory(prefix="xi-biek-") as workspace:
+                return self._download_and_parse_item_in_dir(
+                    item, Path(workspace), custom_tesseract_path, progress_cb
+                )
+        return self._download_and_parse_item_in_dir(
+            item, self.paths.downloads_dir, custom_tesseract_path, progress_cb
+        )
+
+    def _download_and_parse_item_in_dir(
+        self,
+        item: Dict[str, Any],
+        download_dir: Path,
+        custom_tesseract_path: str = "",
+        progress_cb: ProgressCallback = None,
+    ) -> Tuple[bool, str, int]:
         url = item["url"]
         if ".pdf" not in url.lower():
             return False, "This item is a web link (not a direct PDF file).", 0
 
-        sources_cfg = load_sources(self.paths)
+        sources_cfg = load_sources(self.paths, self.db)
         delay = float(sources_cfg.get("request_delay_seconds", 2.0))
         timeout = int(sources_cfg.get("timeout_seconds", 25))
         headers = {"User-Agent": sources_cfg.get("user_agent", "XI-CS-TeacherOrganiser/1.0")}
 
         url_stem = unquote(Path(urlparse(url).path).stem)
         filename = _safe_filename(url_stem or item.get("title", "document"), ".pdf")
-        local_path = self.paths.downloads_dir / filename
+        local_path = download_dir / filename
+
+        stored_reference = str(item.get("local_path", ""))
+        if getattr(self.paths, "cloud_only", self.paths.serverless) and SupabaseStorage.is_reference(stored_reference) and not local_path.is_file():
+            try:
+                local_path.write_bytes(self.storage.download(stored_reference))
+            except Exception as exc:
+                return False, f"Could not restore saved PDF: {exc}", 0
 
         if not local_path.exists():
             if progress_cb:
@@ -337,9 +374,18 @@ class PoliteScraper:
                 if ch_id is not None:
                     self.db.append_chapter_slos(ch_id, [slo])
 
+        saved_path = str(local_path)
+        if getattr(self.paths, "cloud_only", self.paths.serverless) or (self.db.is_postgres and self.storage.enabled):
+            try:
+                saved_path = self.storage.upload(
+                    f"biek/{item['id']}-{filename}", local_path.read_bytes(), "application/pdf"
+                )
+            except Exception as exc:
+                return False, f"Could not save PDF to Supabase Storage: {exc}", 0
+
         self.db.update_biek_download(
             item_id=item["id"],
-            local_path=str(local_path),
+            local_path=saved_path,
             parsed_questions_count=added_count,
             auto_label=refined_label,
             label_reason=refined_reason,
@@ -358,7 +404,7 @@ class PoliteScraper:
         trigger_type: str = "manual",
         progress_cb: ProgressCallback = None,
     ) -> Dict[str, Any]:
-        cfg = load_sources(self.paths)
+        cfg = load_sources(self.paths, self.db)
         delay = float(cfg.get("request_delay_seconds", 2.0))
         timeout = int(cfg.get("timeout_seconds", 20))
         headers = {"User-Agent": cfg.get("user_agent", "XI-CS-TeacherOrganiser/1.0")}
@@ -514,7 +560,7 @@ class DailyScraperScheduler:
         self._stop_event.set()
 
     def get_schedule_info(self) -> Dict[str, Any]:
-        settings = load_settings(self.paths)
+        settings = load_settings(self.paths, self.db)
         interval_hours = max(1, int(settings.get("daily_scrape_interval_hours", 24)))
         last_str = self.db.get_state("last_scrape_at", "")
         next_str = ""
@@ -540,7 +586,7 @@ class DailyScraperScheduler:
         try:
             self.is_running_scrape = True
             self.live_status = "Starting check..."
-            settings = load_settings(self.paths)
+            settings = load_settings(self.paths, self.db)
             scraper = PoliteScraper(self.paths, self.db)
             res = scraper.check_all_sources(
                 auto_download_new_cs=True,
@@ -555,7 +601,7 @@ class DailyScraperScheduler:
             self._lock.release()
 
     def _is_due(self) -> bool:
-        settings = load_settings(self.paths)
+        settings = load_settings(self.paths, self.db)
         if not settings.get("daily_scrape_enabled", True):
             return False
         interval_hours = max(1, int(settings.get("daily_scrape_interval_hours", 24)))

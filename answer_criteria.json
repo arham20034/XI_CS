@@ -1,0 +1,77 @@
+{
+  "version": "2027.1",
+  "curriculum": "Class XI Computer Science (Sindh Textbook Board — New Curriculum / BIEK 2027 Onwards)",
+  "global_formatting_rules": {
+    "no_duplicate_answer_heading": "Never repeat '### Answer' or '### Solution' multiple times.",
+    "markdown_tables": "Always place each Markdown table row on its own line: header row, divider row (| --- |), and data rows. Never squeeze multiple rows onto one line.",
+    "comparison_columns": "For comparisons, use columns in order: Feature | First Item | Second Item.",
+    "code_blocks": "Always enclose Python code inside standard fenced ```python ... ``` blocks on separate lines (never misspell python as pyhton). Never wrap code inside inline single backticks when it is a multi-line program.",
+    "diagram_tags": "Use supported diagram tags on their own line when visual concepts help: [Diagram:signal_waves], [Diagram:nand_gate], [Diagram:nor_gate], [Diagram:circuit_ab_plus_c], [Diagram:circuit_apb_plus_c], [Diagram:five_gates], [Diagram:seven_gates], [Diagram:demorgan], [Diagram:kmap_1367], [Diagram:searching_trace], [Diagram:sdlc], [Diagram:osi_tcpip], [Diagram:er_11_1m_mn], [Diagram:bitwise], [Diagram:selection_sort], [Diagram:bubble_sort], [Diagram:iot_irrigation].",
+    "forbidden_placeholders": [
+      "see textbook",
+      "refer to textbook",
+      "answer should",
+      "solution included in textbook",
+      "textbook notes"
+    ]
+  },
+  "coding_constraints": {
+    "style": "Write the easiest, clearest beginner-level Python suitable for Class XI students using basic variables, input()/print(), simple arithmetic, if/elif/else conditionals, and straightforward for/while loops with manual counters or temp swap variables.",
+    "forbidden_builtins": [
+      "max(",
+      "min(",
+      "sum(",
+      "len(",
+      "sorted(",
+      "round(",
+      "abs(",
+      "pow(",
+      "enumerate(",
+      "zip(",
+      "any(",
+      "all(",
+      "map(",
+      "filter(",
+      ".sort(",
+      ".reverse(",
+      ".get(",
+      ".count(",
+      ".index("
+    ],
+    "no_trailing_backslashes": "Never put trailing backslashes (\\) at the end of Python lines."
+  },
+  "question_types": {
+    "MCQ": {
+      "marks": 1,
+      "option_count": 4,
+      "solution_format": "(letter) exact option text",
+      "rules": "Create or preserve 4 distinct options where exactly one option is correct. Return correct_option as lowercase 'a', 'b', 'c', or 'd'. Solution must be formatted strictly as '(<letter>) <option_text>'."
+    },
+    "Short": {
+      "marks": 3,
+      "theory_criteria": {
+        "heading": "### Answer",
+        "sentence_count": "4 to 5 complete, clear, exam-ready sentences covering definition, key mechanism/types, real-world example, and significance.",
+        "table_or_diagram": "If comparing two items, use '### Comparison' with a 2-sentence intro followed by a 5-row Markdown table (Feature | Item A | Item B). If drawing a logic gate, circuit, signal, or K-Map, include the matching [Diagram:...] tag and truth table."
+      },
+      "coding_criteria": {
+        "headings": ["### Program", "### Explanation"],
+        "rules": "First place '### Program' containing the easiest beginner Python program inside a fenced ```python ... ``` box (no built-in shortcuts like max/min/sum/len/sorted/enumerate/all/.get/.count; use if/elif/else and basic loops). Immediately follow with '### Explanation' containing 4 to 5 clear sentences explaining input, logic/loop/if-else steps, and output."
+      }
+    },
+    "Long": {
+      "marks": 10,
+      "theory_criteria": {
+        "min_headings": 5,
+        "recommended_headings": "6 to 7 numbered Markdown headings (e.g. '### 1. Introduction ...', '### 2. ...', ..., '### 7. Summary / Applications')",
+        "sentences_per_heading": "3 to 4 complete, substantive sentences under every heading.",
+        "visuals_and_tables": "Include a clear Markdown comparison/truth table and a [Diagram:...] tag whenever the topic involves circuits, gates, SDLC, ER diagrams, searching, or binary bits."
+      },
+      "coding_criteria": {
+        "must_include_detailed_theory_and_code": true,
+        "min_headings": 5,
+        "rules": "NEVER return code alone for a 10-mark descriptive coding or programming question. Write at least 5 to 6 detailed theory headings FIRST (with 3 to 4 complete sentences each explaining concepts, types/operators/steps, truth or comparison tables, and 3D diagrams where helpful), and THEN include a dedicated heading (e.g. '### 6. Easy Python Program Example' or '### 7. Complete Python Implementation') with an easy beginner Python program enclosed in ```python ... ``` using only if/elif/else and simple loops (NO built-in shortcuts)."
+      }
+    }
+  }
+}

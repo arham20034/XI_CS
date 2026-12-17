@@ -1116,7 +1116,8 @@ Best Case (already sorted with flag): O(n). Average & Worst Case: O(n^2) time, O
         "topics": [
             "Python Syntax, Variables & Data Types",
             "Operators (Arithmetic, Assignment & Bitwise)",
-            "Control Structures (Selection & Loops)",
+            "Selection (if, if-else & if-elif-else)",
+            "Loops (while, for & do-while)",
             "Debugging & Errors in Python",
             "Python Coding Programs (BIEK Caliber)",
         ],
@@ -1124,13 +1125,13 @@ Best Case (already sorted with flag): O(n). Average & Worst Case: O(n^2) time, O
             # Ch 3 MCQs
             _q("Python Syntax, Variables & Data Types", "MCQ", "Which is the correct statement to insert Comments in Python code?", "(c) # This is comment", ["// This is comment", "/* This is comment*/", "# This is comment", "- - This is comment"], cat="Coding"),
             _q("Python Syntax, Variables & Data Types", "MCQ", "Which one is not a legal variable name?", "(d) my-var", ["_myvar", "my_var", "Myvar", "my-var"], cat="Coding"),
-            _q("Control Structures (Selection & Loops)", "MCQ", "Which one is the correct way to write if statement in Python?", "(a) if (condition):", ["if (condition):", "if(condition );", "if (1):", "none of these"], cat="Coding"),
+            _q("Selection (if, if-else & if-elif-else)", "MCQ", "Which one is the correct way to write if statement in Python?", "(a) if (condition):", ["if (condition):", "if(condition );", "if (1):", "none of these"], cat="Coding"),
             _q("Operators (Arithmetic, Assignment & Bitwise)", "MCQ", "____ is the operator can be used to compare two values?", "(b) ==", ["<>", "==", "><", "="], cat="Coding"),
-            _q("Control Structures (Selection & Loops)", "MCQ", "____ loop is used when the number of iterations is known in advance.", "(c) For", ["While", "Do while", "For", "For each"], cat="Coding"),
+            _q("Loops (while, for & do-while)", "MCQ", "____ loop is used when the number of iterations is known in advance.", "(c) For", ["While", "Do while", "For", "For each"], cat="Coding"),
             _q("Python Syntax, Variables & Data Types", "MCQ", "Which programming language is closest to binary (0s and 1s)?", "(c) Low Level language", ["High Level language", "Mid-Level Language", "Low Level language", "Script Language"]),
             _q("Python Syntax, Variables & Data Types", "MCQ", "Standard indentation in Python?", "(b) 4 spaces", ["2 spaces", "4 spaces", "6 spaces", "8 spaces"], cat="Coding"),
             _q("Python Syntax, Variables & Data Types", "MCQ", "____ data type does the input() function always return.", "(c) String", ["Int", "Float", "String", "Bool"], cat="Coding"),
-            _q("Control Structures (Selection & Loops)", "MCQ", "____ statement exits a loop immediately.", "(c) Break", ["Pass", "Continue", "Break", "Exit"], cat="Coding"),
+            _q("Loops (while, for & do-while)", "MCQ", "____ statement exits a loop immediately.", "(c) Break", ["Pass", "Continue", "Break", "Exit"], cat="Coding"),
             _q("Operators (Arithmetic, Assignment & Bitwise)", "MCQ", "____ bitwise operator returns 1 only when BOTH bits are 1?", "(a) AND", ["AND", "OR", "NOT", "XOR"], cat="Coding"),
             # Ch 3 Fill in the Blanks (5 lines)
             _q(
@@ -1145,7 +1146,7 @@ Best Case (already sorted with flag): O(n). Average & Worst Case: O(n^2) time, O
             ),
             # Ch 3 Short Questions (5+ lines each)
             _q(
-                "Control Structures (Selection & Loops)",
+                "Selection (if, if-else & if-elif-else)",
                 "Short",
                 "What is a selection statement? Differentiate between if, elif, and else with an example.",
                 """1. Selection Defined: Executes code blocks conditionally based on Boolean True/False checks.
@@ -1165,7 +1166,7 @@ else: print("Needs Improvement")
                 cat="Coding",
             ),
             _q(
-                "Control Structures (Selection & Loops)",
+                "Loops (while, for & do-while)",
                 "Short",
                 "What is the difference between a for loop and a while loop?",
                 """| Feature | `for` Loop | `while` Loop |
@@ -1210,7 +1211,7 @@ else: print("Needs Improvement")
             ),
             # Ch 3 Detailed Questions (6-7 headings, 15-20+ lines)
             _q(
-                "Control Structures (Selection & Loops)",
+                "Selection (if, if-else & if-elif-else)",
                 "Long",
                 "What are control structures in Python? Explain Sequence, Selection (if, if-else, if-elif-else, Nested if), and Repetition (for loop, while loop, Nested loop) with syntax and code examples for each.",
                 """### 1. Definition of Control Structures
@@ -1516,9 +1517,9 @@ Used in network subnet masks (IPv4), permission flags, compression, cryptography
                 marks=10,
                 source_ref="BIEK Model Paper 2027 Caliber",
             ),
-            _q("Control Structures (Selection & Loops)", "MCQ", "Which statement skips the rest of the current loop iteration and jumps to the next iteration?", "(b) continue", ["break", "continue", "pass", "return"], cat="Coding", source_ref="BIEK 2027 Caliber (Book Topic)"),
+            _q("Loops (while, for & do-while)", "MCQ", "Which statement skips the rest of the current loop iteration and jumps to the next iteration?", "(b) continue", ["break", "continue", "pass", "return"], cat="Coding", source_ref="BIEK 2027 Caliber (Book Topic)"),
             _q(
-                "Control Structures (Selection & Loops)",
+                "Loops (while, for & do-while)",
                 "Short",
                 "Write a Python program using a for loop to print all even numbers from 2 to 20.",
                 """# 1. Print section title
@@ -1535,7 +1536,7 @@ print()
                 source_ref="BIEK 2027 Caliber (Book Topic)",
             ),
             _q(
-                "Control Structures (Selection & Loops)",
+                "Loops (while, for & do-while)",
                 "Long",
                 "Write a Python program using a loop to check whether an entered integer is a Prime number.",
                 """### 1. Definition of a Prime Number
@@ -3322,6 +3323,8 @@ def populate_practice_questions_for_chapters(db: Database) -> int:
     added_practice = 0
     for ch in chapters:
         ch_num = int(ch["chapter_number"])
+        if ch_num == 3:
+            db.split_legacy_control_topics(ch_num)
         ch_blob = f"{ch['title'].lower()} {' '.join(ch.get('subtopics', [])).lower()}"
 
         matched_bank: Optional[Dict[str, Any]] = None

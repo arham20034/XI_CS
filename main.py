@@ -49,8 +49,8 @@ def main() -> int:
     from web_server import create_server
 
     paths = AppPaths()
-    settings = load_settings(paths)
     db = Database(paths.db_path)
+    settings = load_settings(paths, db)
 
     preferred_port = int(os.environ.get("PORT", settings.get("server_port", 8000)))
     server, port, ctx = create_server(paths, db, port=preferred_port)
