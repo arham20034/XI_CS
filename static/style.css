@@ -2619,26 +2619,6 @@ label {
   color: var(--text);
 }
 
-.ann-model-paper-card {
-  border-left: 4px solid var(--primary);
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.05), rgba(6, 182, 212, 0.05));
-}
-
-.ann-pdf-viewer-wrap {
-  margin-top: 12px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-  background: #ffffff;
-}
-
-.ann-pdf-frame {
-  width: 100%;
-  height: 540px;
-  border: 0;
-  display: block;
-}
-
 /* =========================================================================
    SECTION 6: SKELETON LOADERS, TOASTS & FOOTER
    ========================================================================= */

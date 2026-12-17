@@ -1518,63 +1518,26 @@ function togglePracticeMcqOptions() {
 // =====================================================================
 async function loadAnnouncementsView() {
   const list = document.getElementById("announcements-list");
-  const mpBox = document.getElementById("announcements-model-paper");
   renderSkeletonCards(list, 2);
-  if (mpBox) mpBox.innerHTML = "";
   const data = await api("/api/announcements");
   if (!data.ok) {
     list.innerHTML = `<div class="card muted">${esc(data.error || "Announcements unavailable.")}</div>`;
     return;
   }
-  const mpPdf = data.model_paper_pdf;
-  if (mpBox && mpPdf) {
-    const mpCard = document.createElement("div");
-    mpCard.className = "card ann-model-paper-card";
-    mpCard.innerHTML = `
-      <div class="q-card-head">
-        <div class="q-meta-tags">
-          <span class="pill pill-accent">Official Model Paper PDF</span>
-          <strong>${esc(mpPdf.title || "Computer Science I (New Book) — Model Question Paper 2027 Onward")}</strong>
-        </div>
-        <span class="muted">BIEK Karachi</span>
-      </div>
-      <div class="muted">Official Board Model Question Paper (New Curriculum 2027 Onward) stored in Supabase.</div>
-      <div class="btn-row" style="margin-top:10px;">
-        <button class="btn btn-primary" id="btn-toggle-ann-pdf" type="button">Preview PDF Here</button>
-        <a class="btn" href="${esc(mpPdf.view_url)}" target="_blank">Open Full PDF</a>
-        <a class="btn" href="${esc(mpPdf.download_url)}" download="${esc(mpPdf.filename || "Model_Paper_2027.pdf")}">Download PDF</a>
-      </div>
-      <div id="ann-pdf-viewer-wrap" class="ann-pdf-viewer-wrap hidden"></div>
-    `;
-    mpBox.appendChild(mpCard);
-    mpCard.querySelector("#btn-toggle-ann-pdf").onclick = () => {
-      const wrap = document.getElementById("ann-pdf-viewer-wrap");
-      const btn = document.getElementById("btn-toggle-ann-pdf");
-      const opening = wrap.classList.contains("hidden");
-      if (opening && !wrap.querySelector("iframe")) {
-        wrap.innerHTML = `<iframe class="ann-pdf-frame" src="${esc(mpPdf.view_url)}" title="Official Model Paper PDF"></iframe>`;
-      }
-      wrap.classList.toggle("hidden", !opening);
-      btn.textContent = opening ? "Hide PDF Preview" : "Preview PDF Here";
-    };
-  }
 
   const anns = data.announcements || [];
   const bAnn = document.getElementById("badge-announcements");
   if (bAnn) {
-    const totalCount = anns.length + (mpPdf ? 1 : 0);
-    bAnn.textContent = String(totalCount);
-    bAnn.classList.toggle("hidden", totalCount === 0);
+    bAnn.textContent = String(anns.length);
+    bAnn.classList.toggle("hidden", anns.length === 0);
   }
   if (!anns.length) {
-    list.innerHTML = mpPdf ? "" : `<div class="card muted">No BIEK announcements have been published to students yet.</div>`;
+    list.innerHTML = `<div class="card muted">No BIEK announcements have been published to students yet.</div>`;
     return;
   }
   const allowLinks = canFeature("announcements", "view_links");
   list.innerHTML = "";
   anns.forEach((a) => {
-    const isModelPaper = String(a.category || "").toLowerCase().includes("model paper");
-    const pdfViewLink = isModelPaper && mpPdf ? mpPdf.view_url : "";
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
@@ -1587,7 +1550,6 @@ async function loadAnnouncementsView() {
       </div>
       <div class="muted">${esc(a.summary || a.source_name || "Official BIEK Update")}</div>
       <div class="btn-row" style="margin-top:10px;">
-        ${pdfViewLink ? `<a class="btn btn-primary" href="${esc(pdfViewLink)}" target="_blank">View Model Paper PDF</a>` : ""}
         ${allowLinks && a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank">Open Official Link</a>` : ""}
         ${isAdmin() ? `<button class="btn btn-danger-soft btn-del-ann" type="button">Remove from Student Announcements</button>` : ""}
       </div>

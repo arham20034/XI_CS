@@ -27,7 +27,11 @@ class handler(LocalHandler):
     def _restore_original_path(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
         params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-        original_path = params.pop("__path", ["/api"])[0]
+        raw_path = params.pop("__path", [None])[0]
+        if raw_path is not None:
+            original_path = "/" + str(raw_path).lstrip("/")
+        else:
+            original_path = parsed.path or "/"
         query = urllib.parse.urlencode(params, doseq=True)
         self.path = original_path + (f"?{query}" if query else "")
 

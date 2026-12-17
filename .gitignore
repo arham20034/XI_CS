@@ -10,18 +10,23 @@ __pycache__/
 # Environment variables and secrets
 .env
 .env.*
-!.env.example
 
-# IDE files
+# IDE / deployment metadata
 .vscode/
+.vercel/
+*.log
+.DS_Store
+Thumbs.db
 
-# Local databases
+# Local databases & runtime JSON
 *.db
 *.sqlite
 *.sqlite3
+settings.json
+sources.json
 
-# Local cache
+# Local caches, downloads, exports & PDFs
 cache/
-
-# Large local PDF
-Computer 11th Complete_compressed.pdf
+downloads/
+exports/
+*.pdf

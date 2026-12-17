@@ -20,7 +20,11 @@
     },
     {
       "source": "/",
-      "destination": "/static/index.html"
+      "destination": "/api/index?__path=/"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/api/index?__path=/$1"
     }
   ]
 }

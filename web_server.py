@@ -331,6 +331,10 @@ def make_handler(ctx: AppContext):
 
             if path in ("/", "/index.html"):
                 return self._serve_static("index.html")
+            if path == "/favicon.ico":
+                self.send_response(HTTPStatus.NO_CONTENT)
+                self.end_headers()
+                return
             if path.startswith("/static/"):
                 return self._serve_static(path[len("/static/") :])
 
@@ -456,42 +460,7 @@ def make_handler(ctx: AppContext):
                 if perms is not None and not self._has_feature(perms, "announcements", "view_links"):
                     for a in anns:
                         a["url"] = ""
-                pdf_ref = self._resolve_model_paper_pdf_ref()
-                model_paper_pdf = (
-                    {
-                        "title": "Computer Science I (New Book) — Model Question Paper 2027 Onward",
-                        "filename": "BIEK_CS_XI_Model_Paper_2027_Onward.pdf",
-                        "view_url": "/api/announcements/model-paper-pdf",
-                        "download_url": "/api/announcements/model-paper-pdf?download=1",
-                    }
-                    if pdf_ref
-                    else None
-                )
-                return self._send_json({"ok": True, "announcements": anns, "model_paper_pdf": model_paper_pdf})
-
-            if path == "/api/announcements/model-paper-pdf":
-                sess = self._require_auth()
-                if not sess:
-                    return
-                perms = self._student_perms(sess)
-                if not self._has_tab(perms, "announcements"):
-                    return self._send_json({"ok": False, "error": "Announcements tab is disabled for students."}, HTTPStatus.FORBIDDEN)
-                ref = self._resolve_model_paper_pdf_ref()
-                if not ref:
-                    return self._send_json({"ok": False, "error": "Model paper PDF is not stored in Supabase yet."}, 404)
-                is_download = qparam("download") in ("1", "true", "yes")
-                fname = "BIEK_CS_XI_Model_Paper_2027_Onward.pdf"
-                try:
-                    if SupabaseStorage.is_reference(ref):
-                        pdf_bytes = ctx.storage.download(ref)
-                    else:
-                        lp = Path(ref)
-                        if not lp.is_file():
-                            return self._send_json({"ok": False, "error": "Model paper PDF not found."}, 404)
-                        pdf_bytes = lp.read_bytes()
-                    return self._send_bytes(pdf_bytes, "application/pdf", fname, inline=not is_download)
-                except Exception as exc:
-                    return self._send_json({"ok": False, "error": f"Could not load Model Paper PDF: {exc}"}, 503)
+                return self._send_json({"ok": True, "announcements": anns})
 
             if path == "/api/sources":
                 if not self._require_admin():
@@ -1688,18 +1657,6 @@ def make_handler(ctx: AppContext):
                 })
             return validated
 
-        def _resolve_model_paper_pdf_ref(self) -> str:
-            """Locate the official Model Paper PDF reference stored in Supabase Storage."""
-            ref = str(ctx.db.get_state("official_model_paper_pdf_ref", "") or "").strip()
-            if ref:
-                return ref
-            for item in ctx.db.get_biek_items(include_old=True):
-                title_l = str(item.get("title") or "").lower()
-                lp = str(item.get("local_path") or "").strip()
-                if "model paper" in title_l and lp:
-                    return lp
-            return ""
-
         def _model_mcq_solution(self, answer: str, options: List[str]) -> str:
             raw = (answer or "").strip()
             key_match = re.match(r"^\s*\(?([a-d])\)?\s*[).:\-]?\s*(.*)$", raw, re.IGNORECASE)
@@ -2168,10 +2125,6 @@ def make_handler(ctx: AppContext):
         def _serve_static(self, rel_path: str) -> None:
             safe_rel = Path(rel_path).as_posix().lstrip("/")
             target = (ctx.paths.static_dir / safe_rel).resolve()
-            print(
-                f"STATIC DEBUG: static_dir={ctx.paths.static_dir}, "
-                f"target={target}, exists={target.is_file()}"
-            )
             if not str(target).startswith(str(ctx.paths.static_dir.resolve())) or not target.is_file():
                 return self._send_json({"error": "File not found"}, 404)
             mime, _ = mimetypes.guess_type(str(target))
