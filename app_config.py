@@ -109,8 +109,8 @@ class AppPaths:
     """Holds all important folder and file paths for the application."""
 
     def __init__(self, base_dir: Path | None = None) -> None:
-        self.app_dir: Path = base_dir or get_app_dir()
-        self.static_dir: Path = get_app_dir() / "static"
+        self.app_dir: Path = (base_dir or get_app_dir()).resolve()
+        self.static_dir: Path = self.app_dir / "static"
         self.serverless = bool(os.environ.get("VERCEL"))
         self.cloud_only = bool(
             self.serverless or os.environ.get("SUPABASE_DATABASE_URL") or os.environ.get("DATABASE_URL")
