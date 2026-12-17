@@ -2168,6 +2168,10 @@ def make_handler(ctx: AppContext):
         def _serve_static(self, rel_path: str) -> None:
             safe_rel = Path(rel_path).as_posix().lstrip("/")
             target = (ctx.paths.static_dir / safe_rel).resolve()
+            print(
+                f"STATIC DEBUG: static_dir={ctx.paths.static_dir}, "
+                f"target={target}, exists={target.is_file()}"
+            )
             if not str(target).startswith(str(ctx.paths.static_dir.resolve())) or not target.is_file():
                 return self._send_json({"error": "File not found"}, 404)
             mime, _ = mimetypes.guess_type(str(target))
