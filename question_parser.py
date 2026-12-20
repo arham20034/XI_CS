@@ -9,7 +9,8 @@ from __future__ import annotations
 import hashlib
 import re
 from difflib import SequenceMatcher
-from typing import Any, Dict, List, Optional, Tuple
+from functools import lru_cache
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 
 def normalize_question_text(text: str) -> str:
@@ -66,6 +67,234 @@ def classify_theory_or_coding(text: str) -> str:
     if any(cue in low for cue in coding_cues):
         return "Coding"
     return "Theory"
+
+
+_CONCEPT_STOPWORDS: FrozenSet[str] = frozenset(
+    {
+        "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+        "what", "which", "who", "whom", "whose", "how", "why", "when", "where",
+        "you", "your", "we", "our", "they", "their", "its", "it", "us",
+        "do", "does", "did", "can", "could", "should", "would", "will", "shall",
+        "and", "or", "but", "nor", "so", "in", "on", "at", "by", "with", "from",
+        "to", "of", "as", "into", "about", "among", "between", "within", "through",
+        "following", "given", "below", "write", "note", "short", "brief", "briefly",
+        "detail", "detailed", "explain", "describe", "define", "state", "discuss",
+        "illustrate", "list", "name", "mention", "give", "show", "display", "print",
+        "prints", "printed", "compute", "calculate", "determine", "find", "check",
+        "code", "language", "python", "using", "use", "uses", "that", "this",
+        "these", "those", "take", "takes", "entered", "user", "input", "output",
+        "result", "value", "values", "example", "examples", "required", "answer",
+        "any", "all", "available", "help", "helps", "also", "make", "create",
+        "develop", "implement", "question", "concept", "mean", "means",
+        "understand", "suitable", "real", "life", "world", "common", "called",
+        "correct", "someone", "else", "each", "two", "one", "include", "includes",
+        "draw", "complete", "activities", "deliverables", "built", "names", "type",
+        "keywords", "descriptions", "form", "table", "solved", "solve",
+        "application", "applications", "worked", "expected", "trace", "executes",
+        "simple", "problem", "many", "occurred", "programming", "line",
+    }
+)
+
+_CONCEPT_PHRASE_SYNONYMS: Tuple[Tuple[str, str], ...] = (
+    (r"\bcompare\s+(?:any\s+|two\s+)?values?\b", "compare_values"),
+    (r"\b(?:differentiate|distinguish|compare|contrast|differences|difference)\b", "diff"),
+    (r"`//`|(?:^|\s)//(?:\s|$)", " floor_div_op "),
+    (r"`/`|(?:^|\s)/(?:\s|$)", " div_op "),
+    (r"\b(?:three\s+)?types?\s+of\s+errors?\b", "python_error_types"),
+    (r"\b(?:anf|adn|amd)\b", "and"),
+    (r"\bpyhton\b", "python"),
+    (r"\b(?:largest|greater|greatest|bigger|maximum)\s+(?:one|number)\b", "largest_number"),
+    (r"\bx\s*,\s*y\s*,?\s*and\s+z\b", "three_numbers"),
+    (r"\bthree\s+numbers?\b", "three_numbers"),
+    (r"\bfor\s+(?:and|vs\.?|versus|or)\s+(?:a\s+)?while(?:\s+loops?)?\b", "for_loop while_loop"),
+    (r"\bfor\s+loop\b", "for_loop"),
+    (r"\bwhile\s+loop\b", "while_loop"),
+    (r"\bnested\s+loop\b", "nested_loop"),
+    (r"\bif[\s\-]+elif[\s\-]+else\b", "if_elif_else"),
+    (r"\bif[\s\-]+else\b", "if_else"),
+    (r"\bnested\s+if(?:\s+statements?)?\b", "nested_if"),
+    (r"\band\s+gate\b", "and_gate"),
+    (r"\bor\s+gate\b", "or_gate"),
+    (r"\bnot\s+gate\b", "not_gate"),
+    (r"\bnand\s+gate\b", "nand_gate"),
+    (r"\bnor\s+gate\b", "nor_gate"),
+    (r"\bxor\s+gate\b", "xor_gate"),
+    (r"\bxnor\s+gate\b", "xnor_gate"),
+    (r"\b(?:any\s+five|all\s+seven)\s+logic\s+gates?(?:\s*\([^)]+\))?", "logic_gate_group"),
+    (r"\blogic\s+gates?\b", "logic_gate"),
+    (r"\btruth\s+tables?\b", "truth_table"),
+    (r"\blogic\s+circuits?\b", "logic_circuit"),
+    (r"\bboolean\s+expressions?\b", "boolean_expression"),
+    (r"\bwith\s+(?:er\s+)?diagrams?\b", ""),
+    (r"\blogic\s+diagrams?\b", "diagram"),
+    (r"\bdata\s+sets?\b", "dataset"),
+    (r"\bdatasets?\b", "dataset"),
+    (r"\bvariables?\s+and\s+(?:built-in\s+)?data\s+types?(?:\s*\([^)]+\))?", "data_type"),
+    (r"\bdata\s+types?(?:\s*\([^)]+\))?", "data_type"),
+    (r"\bdatatypes?(?:\s*\([^)]+\))?", "data_type"),
+    (r"\bbinary\s+search(?:ing)?\b", "binary_search"),
+    (r"\blinear\s+search(?:ing)?\b", "linear_search"),
+    (r"\bselection\s+sort(?:ing)?\b", "selection_sort"),
+    (r"\bbubble\s+sort(?:ing)?\b", "bubble_sort"),
+    (r"\bsearching\s+algorithms?\b", "search_algorithm"),
+    (r"\bsorting\s+algorithms?\b", "sort_algorithm"),
+    (r"\bbitwise\s+operators?\b", "bitwise_operator"),
+    (r"\bcontrol\s+structures?\b", "control_structure"),
+    (r"\bexception\s+handling\b", "exception_handling"),
+    (r"\barea\s+of\s+(?:a\s+)?triangle\b", "area_triangle"),
+    (r"\bmultiplication\s+table\b", "multiplication_table"),
+    (r"\bprime\s+numbers?\b", "prime_number"),
+    (r"\beven\s+or\s+odd\b", "even_odd"),
+    (r"\bsoftware\s+development\s+life\s+cycle\b", "sdlc"),
+    (r"\b(?:phases?|stages?)\s+of\s+sdlc\b", "sdlc"),
+    (r"\bartificial\s+intelligence\b", "ai"),
+    (r"\bdatabase\s+management\s+systems?\b", "dbms"),
+    (r"\bentity[\s\-]+relationship\b", "er_model"),
+    (r"\bdatabase\s+relationships?\b", "database_relationship"),
+    (r"\b(?:all\s+three\s+)?(?:types?\s+of\s+)?database_relationship(?:\s*\([^)]+\))?", "database_relationship"),
+    (r"\bone[\s\-]+to[\s\-]+one\b", "one_to_one"),
+    (r"\bone[\s\-]+to[\s\-]+many\b", "one_to_many"),
+    (r"\bmany[\s\-]+to[\s\-]+many\b", "many_to_many"),
+    (r"\bqualitative\s+and\s+quantitative\b", "qualitative_quantitative"),
+    (r"\bpattern\s+recognition\b", "pattern_recognition"),
+    (r"\bkarnaugh\s+map|\bk[\s\-]?map\b", "kmap"),
+    (r"\b3[\s\-]*(?:variable|var)\b", "3var"),
+    (r"\bprimary\s+(?:source\s+of\s+(?:data|information)|data)\b", "primary_data"),
+    (r"\bsecondary\s+(?:source\s+of\s+(?:data|information)|data)\b", "secondary_data"),
+    (r"\bselection\s+statements?(?:\s*\([^)]+\))?", "selection_statement"),
+)
+
+_CONCEPT_PLURAL_MAP: Dict[str, str] = {
+    "algorithms": "algorithm", "loops": "loop", "operators": "operator",
+    "numbers": "number", "marks": "mark", "tables": "table", "variables": "variable",
+    "statements": "statement", "conditions": "condition", "functions": "function",
+    "records": "record", "keys": "key", "octets": "octet", "responses": "response",
+    "ages": "age", "entries": "entry", "systems": "system", "theorems": "theorem",
+    "laws": "law", "pillars": "pillar", "properties": "property",
+    "relationships": "relationship", "sensors": "sensor", "actuators": "actuator",
+    "models": "model", "comments": "comment", "layers": "layer", "phases": "phase",
+    "points": "point", "sources": "source", "datasets": "dataset", "datatypes": "data_type",
+    "errors": "error", "symbols": "diagram", "diagrams": "diagram", "syntax": "diagram",
+}
+
+
+def _extract_question_expressions(raw: str) -> FrozenSet[str]:
+    """Capture explicit algebraic/Boolean formulas so different truth-table problems stay distinct."""
+    exprs = set()
+    for match in re.finditer(r"(?:\b[FY]\s*(?:\([^)]+\))?\s*=\s*[^\n.;]+)", raw, re.IGNORECASE):
+        expr = match.group(0).lower().replace("½", "1/2").replace("·", "*").replace("•", "*")
+        expr = re.sub(r"\s+", "", expr).rstrip(".")
+        exprs.add(expr)
+    return frozenset(exprs)
+
+
+def _clean_question_for_concept(text: str) -> str:
+    cleaned = (text or "").lower().strip()
+    cleaned = cleaned.replace("½", "1/2").replace("–", "-").replace("—", "-").replace("’", "'")
+    cleaned = re.sub(
+        r"^(?:q\.?\s*\d+[\).:\s-]*|\(\s*[ivx\da-z]+\s*\)\s*|\d+[\).:\s-]+|[ivx]+[\).:\s-]+)",
+        "",
+        cleaned,
+    )
+    cleaned = re.sub(r"[\(\[]\s*(?:give\s+)?\d+\s*(?:marks?|pts?|points?)?\s*[\)\]]", "", cleaned)
+    cleaned = re.sub(r"\s+(?:example|e\.g\.|for\s+example)\s*[:\-].*$", "", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(r"\s+hint\s*[:\-].*$", "", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(r"\s+part\s+\d+\s*[:\-].*$", "", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(r"\[area\s*=.*?\]", "", cleaned)
+    cleaned = re.sub(r"\(\s*(?:ai|1:1|m:n|1:m)\s*\)", "", cleaned)
+    cleaned = re.sub(r"\(\s*[&,|\^~<>+\-*/\s]+\s*\)", "", cleaned)
+    for pattern, replacement in _CONCEPT_PHRASE_SYNONYMS:
+        cleaned = re.sub(pattern, replacement, cleaned)
+    cleaned = re.sub(r"[^a-z0-9_\s]", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
+@lru_cache(maxsize=4096)
+def question_concept_profile(
+    text: str,
+) -> Tuple[FrozenSet[str], str, FrozenSet[str], FrozenSet[str]]:
+    """Build a cached normalized concept profile for same-concept comparison."""
+    expressions = _extract_question_expressions(text or "")
+    cleaned = _clean_question_for_concept(text or "")
+    tokens = set()
+    for word in cleaned.split():
+        word = _CONCEPT_PLURAL_MAP.get(word, word)
+        if word in _CONCEPT_STOPWORDS or re.fullmatch(r"_+", word):
+            continue
+        if len(word) == 1 and not word.isdigit():
+            continue
+        tokens.add(word)
+    numbers = frozenset(word for word in tokens if word.isdigit())
+    return frozenset(tokens), cleaned, expressions, numbers
+
+
+def are_same_concept_questions(text_a: str, text_b: str) -> bool:
+    """
+    Return True when two question prompts ask about the same core concept or task
+    with only minor wording, punctuation, stopword, or typo differences.
+    """
+    tokens_a, clean_a, exprs_a, nums_a = question_concept_profile(text_a or "")
+    tokens_b, clean_b, exprs_b, nums_b = question_concept_profile(text_b or "")
+    if not clean_a or not clean_b:
+        return False
+    # Distinct Boolean/algebraic expressions or numeric thresholds must remain separate questions.
+    if exprs_a and exprs_b and exprs_a != exprs_b:
+        return False
+    if nums_a and nums_b and nums_a != nums_b:
+        return False
+    if clean_a == clean_b:
+        return True
+    if tokens_a and tokens_b:
+        if tokens_a == tokens_b:
+            return True
+        # Match tokens 1-to-1 so compound slugs (linear_search vs binary_search) never double-count.
+        remaining_b = list(tokens_b)
+        matched = 0
+        for tok_a in tokens_a:
+            if tok_a in remaining_b:
+                remaining_b.remove(tok_a)
+                matched += 1
+            elif "_" not in tok_a and len(tok_a) >= 5:
+                for tok_b in list(remaining_b):
+                    if (
+                        "_" not in tok_b
+                        and len(tok_b) >= 5
+                        and SequenceMatcher(None, tok_a, tok_b).ratio() >= 0.82
+                    ):
+                        remaining_b.remove(tok_b)
+                        matched += 1
+                        break
+        union = len(tokens_a | tokens_b)
+        min_len = min(len(tokens_a), len(tokens_b))
+        jaccard = matched / max(1, union)
+        containment = matched / max(1, min_len)
+        if min_len >= 2 and containment >= 0.85 and jaccard >= 0.62:
+            return True
+        if min_len >= 2 and containment >= 0.99 and len(tokens_a ^ tokens_b) <= 2:
+            return True
+    return SequenceMatcher(None, clean_a, clean_b).ratio() >= 0.82
+
+
+def question_matches_search(question_text: str, query: str) -> bool:
+    """
+    Match `query` against `question_text` case-insensitively at whole-word / consecutive-phrase level:
+      - "for" matches questions containing the standalone word "for" (not "information").
+      - "for and" matches questions where "for" and "and" appear side-by-side in order.
+    """
+    raw_query = re.sub(r"\s+", " ", (query or "").strip())
+    if not raw_query:
+        return True
+    normalized_text = re.sub(r"\s+", " ", (question_text or "").strip())
+    if not normalized_text:
+        return False
+    tokens = raw_query.split(" ")
+    phrase_pattern = r"\s+".join(re.escape(tok) for tok in tokens)
+    if raw_query[0].isalnum():
+        phrase_pattern = r"(?<![a-z0-9])" + phrase_pattern
+    if raw_query[-1].isalnum():
+        phrase_pattern = phrase_pattern + r"(?![a-z0-9])"
+    return re.search(phrase_pattern, normalized_text, re.IGNORECASE) is not None
 
 
 def find_duplicate_groups(

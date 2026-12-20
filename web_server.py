@@ -55,10 +55,12 @@ from exporter import (
 )
 from pdf_extractor import is_ocr_available
 from practice_bank import (
+    _pick_best_topic,
     import_local_model_paper_if_present,
     import_pdf_into_practice_and_chapters,
     populate_practice_questions_for_chapters,
 )
+from question_parser import are_same_concept_questions
 from scraper import DailyScraperScheduler, PoliteScraper
 
 
@@ -460,6 +462,8 @@ def make_handler(ctx: AppContext):
                 if perms is not None and not self._has_feature(perms, "announcements", "view_links"):
                     for a in anns:
                         a["url"] = ""
+                        if str(a.get("pdf_url") or "").lower().startswith("http"):
+                            a["pdf_url"] = ""
                 return self._send_json({"ok": True, "announcements": anns})
 
             if path == "/api/sources":
@@ -557,7 +561,12 @@ def make_handler(ctx: AppContext):
                 perms = self._student_perms(sess)
                 if not self._has_tab(perms, "model_solutions"):
                     return self._send_json({"ok": False, "error": "Model Paper Solutions are hidden by Admin."}, HTTPStatus.FORBIDDEN)
-                return self._send_json({"ok": True, "questions": self._get_model_paper_solutions()})
+                ch_str = qparam("chapter_number")
+                ch_filter = int(ch_str) if ch_str.isdigit() else 0
+                questions = self._get_model_paper_solutions()
+                if ch_filter > 0:
+                    questions = [q for q in questions if int(q.get("chapter_number") or 0) == ch_filter]
+                return self._send_json({"ok": True, "questions": questions})
 
             if path == "/api/practice/imports":
                 sess = self._require_auth()
@@ -1278,19 +1287,40 @@ def make_handler(ctx: AppContext):
                 except (TypeError, ValueError):
                     chapter_number = 0
                 topic_name = str(body.get("topic_name", "")).strip()
+                category = str(body.get("category", "")).strip()
+                if category.lower() == "all":
+                    category = ""
+                elif category:
+                    category = category.title()
                 question_type = str(body.get("question_type", "")).strip()
-                if not chapter_number or not topic_name or question_type not in ("MCQ", "Short", "Long"):
-                    return self._send_json({"ok": False, "error": "Select a chapter, topic, and question type."}, 400)
+                if not chapter_number or question_type not in ("MCQ", "Short", "Long"):
+                    return self._send_json({"ok": False, "error": "Select a chapter and question type (MCQ, Short, or Long)."}, 400)
                 chapter = next((c for c in ctx.db.get_chapters() if int(c["chapter_number"]) == chapter_number), None)
                 if not chapter:
                     return self._send_json({"ok": False, "error": "Select a valid chapter."}, 400)
+                topic_tree = next(
+                    (c for c in ctx.db.get_practice_topics_by_chapter() if int(c["chapter_number"]) == chapter_number),
+                    None,
+                )
+                available_topics = [
+                    t["topic_name"] for t in ((topic_tree or {}).get("topics") or [])
+                ] or list(chapter.get("subtopics") or [])
+                existing_in_ch = ctx.db.get_practice_questions(chapter_number=chapter_number)
+                avoid_texts = [q["question_text"] for q in existing_in_ch]
                 try:
                     questions = self._generate_ai_practice_questions(
-                        chapter_number, str(chapter["title"]), topic_name, question_type, 3
+                        chapter_number,
+                        str(chapter["title"]),
+                        topic_name,
+                        question_type,
+                        3,
+                        category=category,
+                        available_topics=available_topics,
+                        existing_questions_to_avoid=avoid_texts,
                     )
                 except RuntimeError as exc:
                     return self._send_json({"ok": False, "error": str(exc)}, 503)
-                return self._send_json({"ok": True, "questions": questions})
+                return self._send_json({"ok": True, "questions": questions, "available_topics": available_topics})
 
             solution_match = re.fullmatch(r"/api/practice/questions/(\d+)/generate-solution", path)
             if solution_match:
@@ -1456,12 +1486,19 @@ def make_handler(ctx: AppContext):
                 perms = self._student_perms(sess)
                 if not self._has_feature(perms, "model_solutions", "download_pdf"):
                     return self._send_json({"ok": False, "error": "Model Paper Solutions PDF download is disabled by Admin."}, HTTPStatus.FORBIDDEN)
+                try:
+                    ch_filter = int(body.get("chapter_number") or 0)
+                except (TypeError, ValueError):
+                    ch_filter = 0
                 questions = self._get_model_paper_solutions()
+                if ch_filter > 0:
+                    questions = [q for q in questions if int(q.get("chapter_number") or 0) == ch_filter]
                 if not questions:
                     return self._send_json({"ok": False, "error": "No model-paper solutions are available to export."}, 404)
+                prefix = f"Model_Paper_Solutions_Ch{ch_filter}" if ch_filter > 0 else "Model_Paper_Solutions"
                 return self._export_file_response(
                     fmt="pdf",
-                    prefix="Model_Paper_Solutions",
+                    prefix=prefix,
                     docx_fn=lambda p: None,
                     pdf_fn=lambda p: export_model_paper_solutions_to_pdf(questions, p),
                     as_link=bool(body.get("as_link", False)),
@@ -1552,6 +1589,8 @@ def make_handler(ctx: AppContext):
             count: int,
             category: str = "",
             existing_question: Optional[Dict[str, Any]] = None,
+            available_topics: Optional[List[str]] = None,
+            existing_questions_to_avoid: Optional[List[str]] = None,
         ) -> List[Dict[str, Any]]:
             api_key = os.environ.get("OPENAI_API_KEY", "").strip()
             if not api_key:
@@ -1562,14 +1601,20 @@ def make_handler(ctx: AppContext):
             base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
             model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
             marks = 1 if question_type == "MCQ" else (10 if question_type == "Long" else 3)
+            requested_cat = str(category or "").strip().title()
+            if requested_cat not in ("Theory", "Coding"):
+                requested_cat = ""
+            topics_pool = list(available_topics or ([] if not topic_name else [topic_name]))
             prompt = build_ai_criteria_prompt(
                 chapter_number=chapter_number,
                 chapter_title=chapter_title,
                 topic_name=topic_name,
                 question_type=question_type,
-                category=category,
+                category=requested_cat,
                 count=count,
                 existing_question=existing_question,
+                available_topics=topics_pool,
+                existing_questions_to_avoid=existing_questions_to_avoid,
             )
             system_prompt = (
                 "You are an expert Class XI Computer Science teacher (Sindh Textbook Board / BIEK 2027). "
@@ -1628,9 +1673,24 @@ def make_handler(ctx: AppContext):
                     raise RuntimeError("The AI returned duplicate questions. Please generate again.")
                 seen_questions.add(normalized_question)
 
-                item_cat = str((existing_question.get("category") if existing_question else "") or item.get("category", "") or category or "").strip().title()
+                if existing_question:
+                    item_cat = str(existing_question.get("category") or requested_cat or "").strip().title()
+                elif requested_cat:
+                    item_cat = requested_cat
+                else:
+                    item_cat = str(item.get("category", "") or "").strip().title()
                 if item_cat not in ("Theory", "Coding"):
                     item_cat = "Coding" if re.search(r"\b(program|python|code|loop|if statement)\b", question_text, re.IGNORECASE) else "Theory"
+
+                resolved_topic = topic_name
+                if not resolved_topic:
+                    cand_topic = str(item.get("topic_name") or "").strip()
+                    if cand_topic in topics_pool:
+                        resolved_topic = cand_topic
+                    elif topics_pool:
+                        resolved_topic = _pick_best_topic(question_text, topics_pool, chapter_number)
+                    else:
+                        resolved_topic = f"Unit {chapter_number} Practice"
 
                 options = existing_question.get("options", []) if existing_question else item.get("options", [])
                 if question_type == "MCQ":
@@ -1650,6 +1710,7 @@ def make_handler(ctx: AppContext):
                 validated.append({
                     "question_type": question_type,
                     "category": item_cat,
+                    "topic_name": resolved_topic,
                     "marks": marks,
                     "question_text": question_text,
                     "options": [str(option).strip() for option in options],
@@ -1904,14 +1965,13 @@ def make_handler(ctx: AppContext):
 
         def _build_test_set(self, body: Dict[str, Any], paper_count: int) -> Optional[List[Dict[str, Any]]]:
             papers: List[Dict[str, Any]] = []
-            excluded: set[str] = set()
+            excluded: List[str] = []
             for _ in range(paper_count):
                 paper = self._build_test_from_topics(body, excluded_questions=excluded)
                 if paper is None:
                     return None
                 papers.append(paper)
-                for question in self._questions_in_test_paper(paper):
-                    excluded.add(question.strip().casefold())
+                excluded.extend(self._questions_in_test_paper(paper))
             return papers
 
         def _questions_in_test_paper(self, paper: Dict[str, Any]) -> List[str]:
@@ -1927,7 +1987,7 @@ def make_handler(ctx: AppContext):
             return questions
 
         def _build_test_from_topics(
-            self, body: Dict[str, Any], excluded_questions: Optional[set[str]] = None
+            self, body: Dict[str, Any], excluded_questions: Optional[List[str]] = None
         ) -> Optional[Dict[str, Any]]:
             """
             Select questions matching the user's chosen Chapters & Topics evenly from
@@ -1944,6 +2004,10 @@ def make_handler(ctx: AppContext):
                 if isinstance(raw_sources, list) and raw_sources
                 else {"exercise", "practice", "model_paper"}
             )
+            # Practise Questions unifies Exercises + BIEK 2027 Caliber + Model Paper without duplicates,
+            # so selecting "Practise" pulls across all sources cleanly (with concept dedup enforced).
+            if "practice" in allowed_sources:
+                allowed_sources = allowed_sources | {"exercise", "model_paper"}
 
             all_practice = ctx.db.get_practice_questions()
             all_bank = ctx.db.get_questions()
@@ -1968,6 +2032,8 @@ def make_handler(ctx: AppContext):
             source_priority = {"model_paper": 3, "exercise": 2, "practice": 1}
 
             def register_candidate(row: Dict[str, Any]) -> None:
+                if row["question_source"] not in allowed_sources:
+                    return
                 key = re.sub(r"\s+", " ", row["question_text"].strip().casefold())
                 if not key:
                     return
@@ -2009,16 +2075,16 @@ def make_handler(ctx: AppContext):
                     }
                 )
 
-            combined_fallback = [
-                q for q in candidates_by_key.values()
-                if q["question_source"] in allowed_sources
-            ]
+            combined_fallback = list(candidates_by_key.values())
 
-            excluded = {re.sub(r"\s+", " ", text.strip().casefold()) for text in (excluded_questions or set())}
-            if excluded:
+            excluded_list = [str(text).strip() for text in (excluded_questions or []) if str(text).strip()]
+            if excluded_list:
+                excluded_exact = {re.sub(r"\s+", " ", t.casefold()) for t in excluded_list}
                 combined_fallback = [
-                    q for q in combined_fallback
-                    if re.sub(r"\s+", " ", q["question_text"].strip().casefold()) not in excluded
+                    q
+                    for q in combined_fallback
+                    if re.sub(r"\s+", " ", q["question_text"].strip().casefold()) not in excluded_exact
+                    and not any(are_same_concept_questions(q["question_text"], ex) for ex in excluded_list)
                 ]
 
             if not combined_fallback:
@@ -2062,6 +2128,7 @@ def make_handler(ctx: AppContext):
                 institute=str(body.get("institute", "SIR WAJID GROUP COACHING")),
                 teacher_name=str(body.get("teacher_name", "Sir Muhammad Arham")),
                 shuffle=bool(body.get("shuffle", True)),
+                excluded_questions=excluded_list,
             )
 
         def _export_file_response(

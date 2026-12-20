@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import app_config  # noqa: F401
 from diagram_renderer import render_diagram_png, render_diagram_svg
+from question_parser import are_same_concept_questions
 
 try:
     from PIL import Image as PILImage
@@ -74,8 +75,9 @@ def _pick_tiered(
     global_pool: List[Dict[str, Any]],
     needed: int,
     shuffle: bool = True,
+    used_texts: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
-    """Pick `needed` unique questions preferring selected topics -> selected chapters -> full book."""
+    """Pick `needed` unique-concept questions preferring selected topics -> selected chapters -> full book."""
     pools = [list(primary_pool), list(secondary_pool), list(global_pool)]
 
     def source_balanced_order(pool: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -98,13 +100,18 @@ def _pick_tiered(
     pools = [source_balanced_order(pool) for pool in pools]
 
     picked: List[Dict[str, Any]] = []
-    seen = set()
+    prior_texts: List[str] = used_texts if used_texts is not None else []
+    seen = {re.sub(r"\s+", " ", text.strip().casefold()) for text in prior_texts if text and text.strip()}
     for pool in pools:
         for q in pool:
-            key = q["question_text"].strip().lower()
-            if key in seen:
+            raw_text = str(q.get("question_text") or "").strip()
+            key = re.sub(r"\s+", " ", raw_text.casefold())
+            if not key or key in seen:
+                continue
+            if any(are_same_concept_questions(raw_text, prev) for prev in prior_texts):
                 continue
             seen.add(key)
+            prior_texts.append(raw_text)
             picked.append(q)
             if len(picked) >= needed:
                 return picked
@@ -125,10 +132,12 @@ def build_test_paper(
     marks_short: int = 3,
     num_long: int = 5,
     marks_long: int = 10,
+    excluded_questions: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """Build a complete 75-mark paper matching the official BIEK 2027 layout."""
+    """Build a complete 75-mark paper matching the official BIEK 2027 layout without repeating concepts."""
     ch_pool = chapter_questions or selected_questions
     gl_pool = fallback_questions or ch_pool
+    paper_used_texts: List[str] = [str(t) for t in (excluded_questions or []) if str(t).strip()]
 
     def by_type(pool: List[Dict[str, Any]], qtype: str) -> List[Dict[str, Any]]:
         return [
@@ -138,13 +147,21 @@ def build_test_paper(
             and not q["question_text"].lower().startswith("fill in the blanks")
         ]
 
-    mcqs = _pick_tiered(
-        by_type(selected_questions, "MCQ"),
-        by_type(ch_pool, "MCQ"),
-        by_type(gl_pool, "MCQ"),
-        num_mcqs,
+    # Pick Section C (Long), then Section B (Short), then Section A (MCQ) sharing paper_used_texts
+    # so the same underlying concept never appears twice inside one test paper.
+    long_pool = _pick_tiered(
+        by_type(selected_questions, "Long"),
+        by_type(ch_pool, "Long"),
+        by_type(gl_pool, "Long"),
+        num_long + 1,
         shuffle,
+        used_texts=paper_used_texts,
     )
+    long_items: List[Dict[str, Any]] = []
+    for idx in range(min(num_long, len(long_pool))):
+        main_q = long_pool[idx]
+        or_q = long_pool[num_long] if idx == 0 and len(long_pool) > num_long else None
+        long_items.append({"qnum": 3 + idx, "main": main_q, "or_alt": or_q})
 
     short_pool = _pick_tiered(
         by_type(selected_questions, "Short"),
@@ -152,6 +169,7 @@ def build_test_paper(
         by_type(gl_pool, "Short"),
         num_short + 5,
         shuffle,
+        used_texts=paper_used_texts,
     )
     short_parts: List[Dict[str, Any]] = []
     for idx in range(min(num_short, len(short_pool))):
@@ -165,18 +183,14 @@ def build_test_paper(
             }
         )
 
-    long_pool = _pick_tiered(
-        by_type(selected_questions, "Long"),
-        by_type(ch_pool, "Long"),
-        by_type(gl_pool, "Long"),
-        num_long + 1,
+    mcqs = _pick_tiered(
+        by_type(selected_questions, "MCQ"),
+        by_type(ch_pool, "MCQ"),
+        by_type(gl_pool, "MCQ"),
+        num_mcqs,
         shuffle,
+        used_texts=paper_used_texts,
     )
-    long_items: List[Dict[str, Any]] = []
-    for idx in range(min(num_long, len(long_pool))):
-        main_q = long_pool[idx]
-        or_q = long_pool[num_long] if idx == 0 and len(long_pool) > num_long else None
-        long_items.append({"qnum": 3 + idx, "main": main_q, "or_alt": or_q})
 
     sec_a_marks = len(mcqs) * marks_mcq
     sec_b_marks = len(short_parts) * marks_short

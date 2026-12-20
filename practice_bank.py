@@ -3467,6 +3467,7 @@ def populate_practice_questions_for_chapters(db: Database) -> int:
             if res is not None:
                 added_practice += 1
 
+    db.clean_practice_concept_duplicates()
     return added_practice
 
 
@@ -3486,23 +3487,47 @@ def _pick_best_topic(qtext: str, topics: List[str], ch_num: int) -> str:
     low = qtext.lower()
     for t in topics:
         tl = t.lower()
-        if any(k in low for k in ("k-map", "logic circuit", "boolean")) and "k-map" in tl:
+        if any(k in low for k in ("k-map", "k map", "logic circuit", "boolean", "five logic gates", "seven logic gates")) and "k-map" in tl:
+            return t
+        if any(k in low for k in ("digital signal", "digital system", "discrete and continuous", "nand gate", "inverter", "truth table")) and "analog" in tl:
             return t
         if any(k in low for k in ("sdlc", "agile", "waterfall")) and "sdlc" in tl:
             return t
         if any(k in low for k in ("osi", "tcp", "udp", "routing")) and "osi" in tl:
             return t
-        if any(k in low for k in ("program", "multiplication", "triangle", "greater number")) and "program" in tl:
+        if any(k in low for k in ("arranging a collection", "sorting", "bubble", "selection sort")) and "sort" in tl:
+            return t
+        if any(k in low for k in ("search", "binary search", "linear search")) and "search" in tl:
+            return t
+        if any(k in low for k in ("algorithm correctness", "step-by-step logical procedure", "what is algorithm")) and "algorithm" in tl:
+            return t
+        if any(k in low for k in ("decomposition", "abstraction", "pattern recognition")) and "computational thinking" in tl:
+            return t
+        if any(k in low for k in ("types of error", "debugging", "syntax error", "runtime error")) and "debugging" in tl:
+            return t
+        if any(k in low for k in ("for loop", "while loop")) and "loops" in tl:
+            return t
+        if any(k in low for k in ("greater number", "if-else", "if-elif", "selection statement")) and "selection" in tl:
+            return t
+        if any(k in low for k in ("multiplication table", "area of a triangle")) and "coding program" in tl:
             return t
         if any(k in low for k in ("bitwise", "operator")) and "operator" in tl:
             return t
-        if any(k in low for k in ("for loop", "while loop", "selection")) and "control" in tl:
+        if any(k in low for k in ("data types", "indentation", "comments in python")) and "syntax, variables" in tl:
             return t
-        if any(k in low for k in ("search", "binary")) and "search" in tl:
-            return t
-        if any(k in low for k in ("sort", "bubble", "selection sort")) and "sort" in tl:
+        if any(k in low for k in ("retrieve data", "form and a report", "database object")) and "database objects" in tl:
             return t
         if any(k in low for k in ("relationship", "er ")) and "relationship" in tl:
+            return t
+        if any(k in low for k in ("is a dbms", "referential integrity")) and "database concepts" in tl:
+            return t
+        if any(k in low for k in ("primary source", "assistive technology", "screen reader")) and "reliability" in tl:
+            return t
+        if any(k in low for k in ("artificial intelligence", "data analytics")) and "artificial intelligence" in tl:
+            return t
+        if any(k in low for k in ("sensor", "actuator", "iot")) and "internet of things" in tl:
+            return t
+        if any(k in low for k in ("plagiarism", "copying work", "citation", "copyright")) and "ethics" in tl:
             return t
     return best_t
 
@@ -3511,9 +3536,9 @@ def _guess_chapter_by_cues(blob: str, chapters: List[Dict[str, Any]]) -> Optiona
     """Resolve unmistakable BIEK Class XI curriculum cues to their rightful chapter ID."""
     low = blob.lower()
     cue_groups = [
+        (3, ("python", "for loop", "while loop", "bitwise", "indentation", "area of a triangle", "multiplication table", "type casting", "syntax error", "runtime error", "types of error", "greater number", "even or odd", "prints the grade", "day of the week", "positive number", "distinction", "temperature in celsius")),
         (1, ("discrete and continuous", "digital signal", "digital system", "logic gate", "nand gate", "k-map", "logic circuit", "sdlc", "agile", "waterfall", "osi layer", "tcp/ip", "truth table")),
-        (2, ("decomposition", "abstraction", "pattern recognition", "algorithm correctness", "binary search", "linear search", "bubble sort", "selection sort", "arranging a collection")),
-        (3, ("python", "for loop", "while loop", "bitwise", "indentation", "area of a triangle", "multiplication table", "type casting", "syntax error", "runtime error")),
+        (2, ("decomposition", "abstraction", "pattern recognition", "algorithm correctness", "binary search", "linear search", "bubble sort", "selection sort", "arranging a collection", "what is algorithm")),
         (4, ("dbms", "database", "referential integrity", "er model", "er diagram", "primary key", "foreign key", "retrieve data", "junction table")),
         (5, ("sensor", "actuator", "iot", "artificial intelligence", "assistive technology", "screen reader", "smart irrigation", "primary source")),
         (6, ("digital literacy", "plagiarism", "copyright", "citation", "filetype:", "site:", "qualitative data", "quantitative data")),

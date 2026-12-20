@@ -46,9 +46,11 @@ from exporter import (
 from pdf_extractor import extract_full_pdf_text
 from practice_bank import populate_practice_questions_for_chapters
 from question_parser import (
+    are_same_concept_questions,
     extract_slos_from_text,
     find_duplicate_groups,
     parse_questions_from_text,
+    question_matches_search,
 )
 from scraper import DailyScraperScheduler
 from web_server import create_server
@@ -131,6 +133,88 @@ class TestBookAndModelPaperParsers(unittest.TestCase):
         q1 = {"id": 1, "question_type": "Short", "question_text": "Define ALU."}
         q2 = {"id": 2, "question_type": "Short", "question_text": "1. Define ALU"}
         self.assertEqual(len(find_duplicate_groups([q1, q2])), 1)
+
+    def test_concept_deduplication_in_test_paper(self) -> None:
+        self.assertTrue(
+            are_same_concept_questions(
+                "what is difference between for anf while loop",
+                "what is the difference between for anf while loop",
+            )
+        )
+        self.assertTrue(
+            are_same_concept_questions(
+                "What is the difference between for loop and a while loop in Python?",
+                "What is the difference between a for loop and a while loop?",
+            )
+        )
+        self.assertFalse(
+            are_same_concept_questions(
+                "Create a truth table for Y = A · B · C + A' · B.",
+                "Draw the truth table for the expression: Y = A' · B + C",
+            )
+        )
+        self.assertFalse(
+            are_same_concept_questions(
+                "Define pattern recognition.",
+                "Give one real-life example of Abstraction and one of Pattern Recognition.",
+            )
+        )
+
+        # Build a synthetic pool where the loop question appears in 3 rewordings + fallback Short/Long/MCQ
+        pool = [
+            {"question_type": "MCQ", "question_text": f"Distinct MCQ topic {i}?", "options": ["A", "B", "C", "D"], "answer_text": "(a) A"}
+            for i in range(1, 18)
+        ] + [
+            {"question_type": "Short", "question_text": "what is difference between for anf while loop", "answer_text": "A1"},
+            {"question_type": "Short", "question_text": "what is the difference between for anf while loop", "answer_text": "A2"},
+            {"question_type": "Short", "question_text": "What is the difference between a for loop and a while loop?", "answer_text": "A3"},
+        ] + [
+            {"question_type": "Short", "question_text": f"Distinct Short computer architecture question {i}?", "answer_text": "S"}
+            for i in range(1, 20)
+        ] + [
+            {"question_type": "Long", "question_text": "Differentiate between qualitative and quantitative data.", "answer_text": "L1"},
+            {"question_type": "Short", "question_text": "Describe the difference between qualitative and quantitative data with suitable examples.", "answer_text": "S_dup"},
+        ] + [
+            {"question_type": "Long", "question_text": f"Distinct Long database normalization essay {i}?", "answer_text": "L"}
+            for i in range(1, 8)
+        ]
+        for _ in range(10):
+            paper = build_test_paper(pool, shuffle=True)
+            self.assertEqual(paper["total_marks"], 75)
+            paper_texts = (
+                [m["question_text"] for m in paper["mcqs"]]
+                + [sp["main"]["question_text"] for sp in paper["short_parts"]]
+                + [sp["or_alt"]["question_text"] for sp in paper["short_parts"] if sp["or_alt"]]
+                + [li["main"]["question_text"] for li in paper["long_items"]]
+                + [li["or_alt"]["question_text"] for li in paper["long_items"] if li["or_alt"]]
+            )
+            loop_hits = [t for t in paper_texts if "loop" in t.lower()]
+            self.assertLessEqual(len(loop_hits), 1, f"Loop concept appeared twice: {loop_hits}")
+            qual_hits = [t for t in paper_texts if "qualitative" in t.lower()]
+            self.assertLessEqual(len(qual_hits), 1, f"Qualitative/quantitative repeated across sections: {qual_hits}")
+            for i in range(len(paper_texts)):
+                for j in range(i + 1, len(paper_texts)):
+                    self.assertFalse(
+                        are_same_concept_questions(paper_texts[i], paper_texts[j]),
+                        f"Same concept repeated: {paper_texts[i]!r} vs {paper_texts[j]!r}",
+                    )
+
+    def test_word_and_consecutive_phrase_search(self) -> None:
+        q_for_loop = "What is the difference between for loop and a while loop in Python?"
+        q_for_and = "What is the difference between for and while loop?"
+        q_separated = "Write a Python program for students and teachers."
+        q_info = "A primary source of information is:"
+
+        # "for" matches standalone word "for", never substring inside "information"
+        self.assertTrue(question_matches_search(q_for_loop, "for"))
+        self.assertTrue(question_matches_search(q_for_and, "for"))
+        self.assertFalse(question_matches_search(q_info, "for"))
+
+        # "for and" matches consecutive words ("for and"), never separated ("for ... and")
+        self.assertTrue(question_matches_search(q_for_and, "for and"))
+        self.assertFalse(question_matches_search(q_separated, "for and"))
+        self.assertFalse(question_matches_search(q_for_loop, "for and"))
+        self.assertTrue(question_matches_search("What is\nfor\nand while?", "FOR   and"))
 
 
 class TestPracticeBankSchedulerAndLocalhostAPI(unittest.TestCase):
@@ -580,11 +664,12 @@ class TestAuthMFAVisibilityAndAnnouncements(unittest.TestCase):
                 self.assertEqual(s_login["user"]["role"], "student")
                 self.assertFalse(s_login["permissions"]["practice"]["features"]["upload_pdf"])
 
-                # Student sees BIEK Announcement
+                # Student sees BIEK Announcement (including pdf_url -> Open PDF when present)
                 code, anns = self._get_json(stu_op, f"{base}/api/announcements")
                 self.assertEqual(code, 200)
                 self.assertEqual(len(anns["announcements"]), 1)
                 self.assertIn("Practical Schedule 2027", anns["announcements"][0]["title"])
+                self.assertIn("pdf_url", anns["announcements"][0])
 
                 # Student CANNOT upload PDF, CANNOT access /api/biek, CANNOT access Admin permissions
                 code, _ = self._get_json(stu_op, f"{base}/api/practice/imports")

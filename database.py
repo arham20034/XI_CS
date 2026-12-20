@@ -26,7 +26,11 @@ from auth_manager import (
     verify_password,
 )
 
-from question_parser import compute_question_hash
+from question_parser import (
+    are_same_concept_questions,
+    compute_question_hash,
+    question_matches_search,
+)
 
 
 def _postgres_placeholders(sql: str) -> str:
@@ -930,12 +934,11 @@ class Database:
             clauses.append("q.source_type = ?")
             params.append(source_type)
 
-        if search_text.strip():
-            like = f"%{search_text.strip()}%"
-            clauses.append(
-                "(q.question_text LIKE ? OR q.options_json LIKE ? OR q.paper_name LIKE ? OR q.answer_text LIKE ?)"
-            )
-            params.extend([like, like, like, like])
+        search_tokens = re.sub(r"\s+", " ", (search_text or "").strip()).split(" ")
+        search_tokens = [tok for tok in search_tokens if tok]
+        if search_tokens:
+            clauses.append("LOWER(q.question_text) LIKE LOWER(?)")
+            params.append(f"%{search_tokens[0]}%")
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = f"""
@@ -954,6 +957,8 @@ class Database:
             out: List[Dict[str, Any]] = []
             for r in rows:
                 d = dict(r)
+                if search_text.strip() and not question_matches_search(d.get("question_text", ""), search_text):
+                    continue
                 d["options"] = json.loads(d.pop("options_json") or "[]")
                 out.append(d)
             return out
@@ -1360,10 +1365,11 @@ class Database:
         if question_type and question_type.lower() != "all":
             clauses.append("LOWER(question_type) = LOWER(?)")
             params.append(question_type)
-        if search_text.strip():
-            like = f"%{search_text.strip()}%"
-            clauses.append("(question_text LIKE ? OR topic_name LIKE ? OR answer_or_code LIKE ?)")
-            params.extend([like, like, like])
+        search_tokens = re.sub(r"\s+", " ", (search_text or "").strip()).split(" ")
+        search_tokens = [tok for tok in search_tokens if tok]
+        if search_tokens:
+            clauses.append("LOWER(question_text) LIKE LOWER(?)")
+            params.append(f"%{search_tokens[0]}%")
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = f"""
@@ -1379,6 +1385,8 @@ class Database:
             out: List[Dict[str, Any]] = []
             for r in rows:
                 d = dict(r)
+                if search_text.strip() and not question_matches_search(d.get("question_text", ""), search_text):
+                    continue
                 d["options"] = json.loads(d.pop("options_json") or "[]")
                 out.append(d)
             return out
@@ -1430,6 +1438,54 @@ class Database:
                 """
             )
             self._conn.commit()
+
+    def clean_practice_concept_duplicates(self) -> int:
+        """
+        Remove concept-duplicate rows from `practice_questions` (comparing MCQs with MCQs
+        and Subjective Short/Long with Subjective) while preserving every `BIEK 2027 Model Paper`
+        question first, then Textbook Exercise, then BIEK 2027 Caliber / custom entries.
+        """
+        def source_priority(src: str) -> int:
+            low = (src or "").strip().lower()
+            if low == "biek 2027 model paper":
+                return 4
+            if "model paper" in low and "caliber" not in low:
+                return 3
+            if low == "textbook exercise":
+                return 2
+            return 1
+
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, question_type, question_text, answer_or_code, source_ref FROM practice_questions ORDER BY id ASC"
+            ).fetchall()
+            ranked = sorted(
+                (dict(r) for r in rows),
+                key=lambda r: (
+                    source_priority(str(r.get("source_ref") or "")),
+                    len(str(r.get("answer_or_code") or "").strip()),
+                    -int(r["id"]),
+                ),
+                reverse=True,
+            )
+            kept_by_group: Dict[str, List[str]] = {"MCQ": [], "SUBJ": []}
+            drop_ids: List[int] = []
+            for row in ranked:
+                group = "MCQ" if row.get("question_type") == "MCQ" else "SUBJ"
+                qtext = str(row.get("question_text") or "").strip()
+                if any(are_same_concept_questions(qtext, prev) for prev in kept_by_group[group]):
+                    drop_ids.append(int(row["id"]))
+                else:
+                    kept_by_group[group].append(qtext)
+            if not drop_ids:
+                return 0
+            placeholders = ",".join("?" for _ in drop_ids)
+            cur = self._conn.execute(
+                f"DELETE FROM practice_questions WHERE id IN ({placeholders})",
+                drop_ids,
+            )
+            self._conn.commit()
+            return int(cur.rowcount)
 
     # ------------------------------------------------------------------
     # Users, Password Hashing, MFA & Sessions

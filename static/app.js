@@ -25,7 +25,97 @@ const state = {
   newBiekCount: 0,
   testPapers: [],
   activeTestPaperIndex: 0,
+  modelSolutions: [],
+  modelSolutionsChapter: 0,
+  practiceSearchSeq: 0,
+  generatedPracticeQuestions: [],
+  generatedAvailableTopics: [],
+  studentViewModeDismissed: false,
 };
+
+const STUDENT_VIEW_MODE_KEY = "xi_student_view_mode";
+
+function matchesSearchPhrase(text, query) {
+  const rawQuery = String(query || "").replace(/\s+/g, " ").trim();
+  if (!rawQuery) return true;
+  const normText = String(text || "").replace(/\s+/g, " ").trim();
+  if (!normText) return false;
+  const tokens = rawQuery.split(" ").map((tok) => tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  let pattern = tokens.join("\\s+");
+  if (/^[a-z0-9]/i.test(rawQuery)) pattern = `(?<![a-z0-9])${pattern}`;
+  if (/[a-z0-9]$/i.test(rawQuery)) pattern = `${pattern}(?![a-z0-9])`;
+  return new RegExp(pattern, "i").test(normText);
+}
+
+function isMobileEnvironmentDetected() {
+  const uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
+    navigator.userAgent || ""
+  );
+  const narrow = window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
+  const coarseTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 1024;
+  return Boolean(uaMobile || narrow || coarseTouch);
+}
+
+function getStudentViewModePreference() {
+  try {
+    const val = localStorage.getItem(STUDENT_VIEW_MODE_KEY);
+    if (val === "mobile" || val === "desktop") return val;
+  } catch {}
+  return "auto";
+}
+
+function setStudentViewModePreference(mode) {
+  try {
+    if (mode === "auto") localStorage.removeItem(STUDENT_VIEW_MODE_KEY);
+    else localStorage.setItem(STUDENT_VIEW_MODE_KEY, mode);
+  } catch {}
+  applyStudentViewMode();
+}
+
+function isStudentMobileViewActive() {
+  if (isAdmin() || !state.user) return false;
+  const pref = getStudentViewModePreference();
+  if (pref === "mobile") return true;
+  if (pref === "desktop") return false;
+  return isMobileEnvironmentDetected();
+}
+
+function applyStudentViewMode() {
+  const studentMobile = isStudentMobileViewActive();
+  const isStudent = Boolean(state.user && !isAdmin());
+  document.body.classList.toggle("student-mobile-mode", studentMobile);
+  document.body.classList.toggle("student-desktop-override", isStudent && !studentMobile && getStudentViewModePreference() === "desktop");
+
+  const modeBtn = document.getElementById("btn-student-view-mode");
+  const modeLbl = document.getElementById("student-view-mode-label");
+  if (modeBtn && modeLbl) {
+    modeLbl.textContent = studentMobile ? "Desktop View" : "Mobile View";
+    modeBtn.title = studentMobile ? "Switch to Desktop layout" : "Switch to Mobile-friendly student view";
+  }
+
+  const mnav = document.getElementById("mobile-student-nav");
+  if (mnav) {
+    mnav.classList.toggle("hidden", !isStudent || !studentMobile);
+  }
+
+  const banner = document.getElementById("student-mobile-banner");
+  if (banner) {
+    const detected = isMobileEnvironmentDetected();
+    const shouldShow = isStudent && detected && !state.studentViewModeDismissed;
+    banner.classList.toggle("hidden", !shouldShow);
+    const txt = document.getElementById("student-mobile-banner-text");
+    const act = document.getElementById("btn-student-mobile-action");
+    if (txt && act) {
+      if (studentMobile) {
+        txt.textContent = "Mobile device detected — Mobile-friendly Student View is active.";
+        act.textContent = "Use Desktop View";
+      } else {
+        txt.textContent = "Mobile device detected — Switch to Mobile-Friendly Student View for easier reading & scrolling?";
+        act.textContent = "Enable Mobile View";
+      }
+    }
+  }
+}
 
 /* ---- Visual Helpers: Quotes, Theme, Study Stats, Toasts & Syntax Highlight ---- */
 const MOTIVATIONAL_QUOTES = [
@@ -232,9 +322,13 @@ function esc(str) {
 
 function openModal(id) {
   document.getElementById(id).classList.remove("hidden");
+  document.body.classList.add("modal-open");
 }
 function closeModal(id) {
   document.getElementById(id).classList.add("hidden");
+  if (!document.querySelector(".modal:not(.hidden)")) {
+    document.body.classList.remove("modal-open");
+  }
 }
 
 function showProgress(text, pct = 100) {
@@ -540,6 +634,7 @@ async function downloadFileFromPost(url, payload, fallbackName, barId = "") {
 function showLoginScreen() {
   state.user = null;
   state.view = "";
+  document.body.classList.remove("student-mobile-mode", "student-desktop-override", "drawer-open", "modal-open");
   document.getElementById("login-screen").classList.remove("hidden");
   document.getElementById("app-shell").classList.add("hidden");
   document.getElementById("login-step-credentials").classList.remove("hidden");
@@ -642,6 +737,18 @@ function applyAccessControls() {
   const canTestExp = canFeature("test", "export_files");
   document.getElementById("btn-test-docx").classList.toggle("hidden", !canTestExp);
   document.getElementById("btn-test-pdf").classList.toggle("hidden", !canTestExp);
+
+  // Mobile bottom quick navigation visibility (students only)
+  const mAnn = document.getElementById("mnav-announcements");
+  const mPrac = document.getElementById("mnav-practice");
+  const mTest = document.getElementById("mnav-test");
+  const mModel = document.getElementById("mnav-model-solutions");
+  if (mAnn) mAnn.classList.toggle("hidden", !canTab("announcements"));
+  if (mPrac) mPrac.classList.toggle("hidden", !canTab("practice"));
+  if (mTest) mTest.classList.toggle("hidden", !canTab("test"));
+  if (mModel) mModel.classList.toggle("hidden", !canTab("model_solutions"));
+
+  applyStudentViewMode();
 }
 
 function firstAllowedView() {
@@ -863,6 +970,16 @@ function switchView(viewName) {
     const ch = state.chapters[idx];
     btn.classList.toggle("active", viewName === "chapter" && ch && ch.id === state.currentChapterId);
   });
+  document.querySelectorAll("#mobile-student-nav .mnav-btn[data-mview]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.mview === viewName);
+  });
+
+  if (isStudentMobileViewActive() || window.matchMedia("(max-width: 900px)").matches) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    const ma = document.querySelector(".main-area");
+    if (ma) ma.scrollTop = 0;
+  }
 
   if (viewName === "dashboard") loadDashboardView();
   if (viewName === "announcements") loadAnnouncementsView();
@@ -1014,11 +1131,55 @@ async function loadModelSolutionsView() {
     list.innerHTML = "";
     return;
   }
+  state.modelSolutions = data.questions || [];
+  populateModelSolutionsChapterFilter();
+  renderModelSolutionsList();
+}
+
+function populateModelSolutionsChapterFilter() {
+  const sel = document.getElementById("model-solutions-chapter-filter");
+  if (!sel) return;
+  const all = state.modelSolutions || [];
+  const countByCh = {};
+  all.forEach((q) => {
+    const ch = Number(q.chapter_number || 0);
+    if (ch > 0) countByCh[ch] = (countByCh[ch] || 0) + 1;
+  });
+  const current = String(state.modelSolutionsChapter || 0);
+  sel.innerHTML = `<option value="0">All Chapters (${all.length})</option>`;
+  const chapters = (state.chapters && state.chapters.length)
+    ? state.chapters
+    : Object.keys(countByCh).sort((a, b) => Number(a) - Number(b)).map((n) => ({ chapter_number: Number(n), title: `Unit ${n}` }));
+  chapters.forEach((ch) => {
+    const num = Number(ch.chapter_number);
+    const cnt = countByCh[num] || 0;
+    const opt = document.createElement("option");
+    opt.value = String(num);
+    opt.textContent = `Chapter ${num}: ${ch.title} (${cnt})`;
+    sel.appendChild(opt);
+  });
+  if (Array.from(sel.options).some((o) => o.value === current)) {
+    sel.value = current;
+  } else {
+    sel.value = "0";
+    state.modelSolutionsChapter = 0;
+  }
+}
+
+function renderModelSolutionsList() {
+  const status = document.getElementById("model-solutions-status");
+  const list = document.getElementById("model-solutions-list");
   list.innerHTML = "";
-  const questions = data.questions || [];
-  status.textContent = `${questions.length} model-paper questions with solutions.`;
+  const all = state.modelSolutions || [];
+  const chFilter = Number(state.modelSolutionsChapter || 0);
+  const questions = chFilter > 0 ? all.filter((q) => Number(q.chapter_number || 0) === chFilter) : all;
+
+  const chLabel = chFilter > 0
+    ? `Chapter ${chFilter}`
+    : "All Chapters";
+  status.textContent = `${questions.length} model-paper question(s) shown for ${chLabel}.`;
   if (!questions.length) {
-    list.innerHTML = '<div class="card muted">No model-paper solutions are available yet.</div>';
+    list.innerHTML = `<div class="card muted">No model-paper solutions found for ${esc(chLabel)}.</div>`;
     return;
   }
 
@@ -1040,9 +1201,13 @@ async function loadModelSolutionsView() {
       const optionsHtml = (q.options || []).length
         ? `<div class="q-options">${q.options.map((option, i) => `<div class="mcq-opt-btn" style="cursor:default;"><span class="mcq-opt-letter">${String.fromCharCode(65 + i)}</span><span>${esc(option)}</span></div>`).join("")}</div>`
         : "";
+      const chBadge = Number(q.chapter_number || 0) > 0
+        ? `<span class="pill pill-accent">Ch ${Number(q.chapter_number)}</span>`
+        : "";
       card.innerHTML = `
         <div class="q-card-head">
           <div class="q-meta-tags">
+            ${chBadge}
             <span class="pill">${esc(q.question_type)}</span>
             <span class="muted">${esc(q.topic_name || "Model Paper")}</span>
           </div>
@@ -1092,10 +1257,25 @@ async function loadPracticeView() {
   const allBtn = document.createElement("button");
   allBtn.className = `prac-topic-btn ${state.practiceChapterNum === null && !state.practiceSourceRef ? "active" : ""}`;
   allBtn.innerHTML = `<span>All Chapters &amp; Topics</span>`;
+  const collapseMobilePracticeTree = () => {
+    if (isStudentMobileViewActive() || window.matchMedia("(max-width: 960px)").matches) {
+      const layout = document.querySelector(".practice-layout");
+      const tog = document.getElementById("btn-practice-tree-toggle");
+      if (layout) layout.classList.add("practice-tree-closed");
+      if (tog) {
+        tog.setAttribute("aria-expanded", "false");
+        tog.setAttribute("aria-label", "Open chapters and topics");
+      }
+      const headingRow = document.querySelector(".practice-content");
+      if (headingRow) headingRow.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   allBtn.onclick = () => {
     state.practiceChapterNum = null;
     state.practiceTopic = "";
     state.practiceSourceRef = "";
+    collapseMobilePracticeTree();
     loadPracticeView();
   };
   tree.appendChild(allBtn);
@@ -1109,6 +1289,7 @@ async function loadPracticeView() {
       state.practiceChapterNum = ch.chapter_number;
       state.practiceTopic = "";
       state.practiceSourceRef = "";
+      collapseMobilePracticeTree();
       loadPracticeView();
     };
     tree.appendChild(h);
@@ -1136,6 +1317,7 @@ async function loadPracticeView() {
         state.practiceChapterNum = ch.chapter_number;
         state.practiceTopic = t.topic_name;
         state.practiceSourceRef = "";
+        collapseMobilePracticeTree();
         loadPracticeView();
       };
       tree.appendChild(btn);
@@ -1147,7 +1329,10 @@ async function loadPracticeView() {
 }
 
 async function loadPracticeQuestions() {
-  document.getElementById("generated-questions-panel").classList.add("hidden");
+  const genPanel = document.getElementById("generated-questions-panel");
+  if (genPanel && !(state.generatedPracticeQuestions || []).length) {
+    genPanel.classList.add("hidden");
+  }
   syncCategorySegmentedControl();
   const params = new URLSearchParams();
   if (state.practiceChapterNum !== null) params.set("chapter_number", state.practiceChapterNum);
@@ -1166,7 +1351,11 @@ async function loadPracticeQuestions() {
         : "All Chapters & Topics";
   document.getElementById("practice-selected-heading").textContent = heading;
   const moreBtn = document.getElementById("btn-generate-more");
-  moreBtn.disabled = !state.practiceTopic || document.getElementById("prac-type-filter").value === "all";
+  const typeVal = document.getElementById("prac-type-filter").value;
+  moreBtn.disabled = state.practiceChapterNum === null || typeVal === "all";
+  moreBtn.title = moreBtn.disabled
+    ? "Select a Chapter (and optional Topic) + Question Type (MCQ / Short / Long) to generate with OpenAI"
+    : `Generate more ${document.getElementById("prac-cat-filter").value === "all" ? "" : document.getElementById("prac-cat-filter").value + " "}${typeVal} questions for Chapter ${state.practiceChapterNum}`;
   const clearSource = document.getElementById("btn-clear-practice-source");
   clearSource.classList.toggle("hidden", !state.practiceSourceRef);
   clearSource.onclick = () => {
@@ -1210,8 +1399,10 @@ async function loadPracticeQuestions() {
 
   const box = document.getElementById("practice-questions-list");
   renderSkeletonCards(box, 3);
+  const reqSeq = ++state.practiceSearchSeq;
 
   const data = await api(`/api/practice/questions?${params.toString()}`);
+  if (reqSeq !== state.practiceSearchSeq) return;
   box.innerHTML = "";
 
   if (!data.questions || data.questions.length === 0) {
@@ -1398,19 +1589,193 @@ async function loadPracticeQuestions() {
 function renderGeneratedQuestions() {
   const panel = document.getElementById("generated-questions-panel");
   const questions = state.generatedPracticeQuestions || [];
-  panel.classList.remove("hidden");
-  panel.innerHTML = `<div class="row-between"><strong>AI-generated questions for Chapter ${state.practiceChapterNum} — ${esc(state.practiceTopic)}</strong><button class="btn btn-sm btn-primary" id="btn-add-generated">Add selected questions</button></div><div class="cards-stack" style="margin-top:10px;">${questions.map((q, i) => `<label class="card"><input type="checkbox" data-generated="${i}" checked /> <span class="pill">${esc(q.question_type)} • ${q.marks} marks</span> ${esc(q.question_text)}${q.options.length ? `<div class="q-options">${q.options.map((o, n) => `<div class="mcq-opt-btn" style="cursor:default;"><span class="mcq-opt-letter">${String.fromCharCode(65+n)}</span><span>${esc(o)}</span></div>`).join("")}</div>` : ""}<details><summary>View complete solution</summary><div>${formatRichAnswerHtml(q.answer_or_code, "")}</div></details></label>`).join("")}</div>`;
-  document.getElementById("btn-add-generated").onclick = async () => {
-    const chosen = Array.from(panel.querySelectorAll("[data-generated]:checked")).map((el) => questions[Number(el.dataset.generated)]);
-    let added = 0;
-    for (const q of chosen) {
-      const result = await api("/api/practice/add", { method: "POST", body: JSON.stringify({ chapter_number: Number(state.practiceChapterNum), topic_name: state.practiceTopic, ...q }) });
-      if (result.ok) added++;
-    }
+  if (!questions.length) {
     panel.classList.add("hidden");
+    panel.innerHTML = "";
+    return;
+  }
+  const chObj = state.practiceChapters.find((c) => Number(c.chapter_number) === Number(state.practiceChapterNum));
+  const chapterTopics = (state.generatedAvailableTopics && state.generatedAvailableTopics.length)
+    ? state.generatedAvailableTopics
+    : (chObj?.topics || []).map((t) => t.topic_name);
+
+  panel.classList.remove("hidden");
+  panel.innerHTML = `
+    <div class="row-between" style="gap:10px;margin-bottom:10px;">
+      <div>
+        <strong>AI-Generated Questions — Chapter ${state.practiceChapterNum}${state.practiceTopic ? ` (${esc(state.practiceTopic)})` : ""}</strong>
+        <div class="muted" style="font-size:13px;">Review, edit any text/options/solution, delete unwanted items, then click <strong>Save Selected Questions</strong>.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm" id="btn-clear-generated" type="button">Discard All</button>
+        <button class="btn btn-sm btn-primary" id="btn-add-generated" type="button">Save Selected Questions</button>
+      </div>
+    </div>
+    <div class="cards-stack" id="generated-cards-stack"></div>
+  `;
+
+  const stack = document.getElementById("generated-cards-stack");
+  questions.forEach((q, idx) => {
+    const card = document.createElement("div");
+    card.className = "card gen-review-card";
+    const topicsSet = new Set(chapterTopics);
+    if (q.topic_name) topicsSet.add(q.topic_name);
+    const topicOptionsHtml = [...topicsSet]
+      .map((tp) => `<option value="${esc(tp)}" ${tp === (q.topic_name || state.practiceTopic) ? "selected" : ""}>${esc(tp)}</option>`)
+      .join("");
+    const currentLetterMatch = String(q.answer_or_code || "").match(/^\s*\(?([a-d])\)?/i);
+    const currentLetter = currentLetterMatch ? currentLetterMatch[1].toLowerCase() : "a";
+
+    const mcqBlock = q.question_type === "MCQ"
+      ? `
+        <div class="gen-mcq-grid">
+          ${[0, 1, 2, 3].map((optIdx) => `
+            <label>Option ${String.fromCharCode(65 + optIdx)}
+              <input type="text" class="gen-opt-input" data-opt-idx="${optIdx}" value="${esc((q.options || [])[optIdx] || "")}" />
+            </label>
+          `).join("")}
+        </div>
+        <label>Correct Option
+          <select class="gen-correct-opt">
+            ${["a", "b", "c", "d"].map((ltr, i) => `<option value="${ltr}" ${ltr === currentLetter ? "selected" : ""}>Option ${String.fromCharCode(65 + i)}</option>`).join("")}
+          </select>
+        </label>`
+      : "";
+
+    card.innerHTML = `
+      <div class="row-between" style="gap:8px;margin-bottom:8px;">
+        <label class="toggle-chip" style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" class="gen-include-chk" data-generated="${idx}" checked />
+          <span class="pill">${esc(q.question_type)} &bull; ${q.marks} Marks</span>
+          <strong>Generated #${idx + 1}</strong>
+        </label>
+        <button class="btn btn-sm btn-danger-soft gen-del-btn" type="button">Delete</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <label>Topic
+          <select class="gen-topic-select">${topicOptionsHtml}</select>
+        </label>
+        <label>Category
+          <select class="gen-cat-select">
+            <option value="Theory" ${q.category === "Theory" ? "selected" : ""}>Theory</option>
+            <option value="Coding" ${q.category === "Coding" ? "selected" : ""}>Coding</option>
+          </select>
+        </label>
+      </div>
+      <label style="margin-bottom:8px;">Question Text (editable)
+        <textarea class="gen-qtext-input" rows="2">${esc(q.question_text || "")}</textarea>
+      </label>
+      ${mcqBlock}
+      <label style="margin-bottom:6px;">Answer / Solution (editable)
+        <textarea class="gen-ans-input" rows="${q.question_type === "Long" ? 6 : 3}">${esc(q.answer_or_code || "")}</textarea>
+      </label>
+      <details>
+        <summary>Preview formatted solution</summary>
+        <div class="gen-preview-sol" style="margin-top:8px;">${formatRichAnswerHtml(q.answer_or_code || "", "")}</div>
+      </details>
+    `;
+
+    card.querySelector(".gen-topic-select").onchange = (e) => { q.topic_name = e.target.value; };
+    card.querySelector(".gen-cat-select").onchange = (e) => { q.category = e.target.value; };
+    card.querySelector(".gen-qtext-input").oninput = (e) => { q.question_text = e.target.value; };
+    const ansArea = card.querySelector(".gen-ans-input");
+    const prevEl = card.querySelector(".gen-preview-sol");
+    ansArea.oninput = (e) => {
+      q.answer_or_code = e.target.value;
+      prevEl.innerHTML = formatRichAnswerHtml(q.answer_or_code, "");
+    };
+    const syncMcqAns = () => {
+      const opts = Array.from(card.querySelectorAll(".gen-opt-input")).map((el) => el.value.trim());
+      q.options = opts;
+      const selEl = card.querySelector(".gen-correct-opt");
+      if (selEl) {
+        const idxL = selEl.value.charCodeAt(0) - 97;
+        const txt = opts[idxL] || "";
+        q.answer_or_code = `(${selEl.value}) ${txt}`;
+        ansArea.value = q.answer_or_code;
+        prevEl.innerHTML = formatRichAnswerHtml(q.answer_or_code, "");
+      }
+    };
+    card.querySelectorAll(".gen-opt-input").forEach((inp) => { inp.oninput = syncMcqAns; });
+    const corrSel = card.querySelector(".gen-correct-opt");
+    if (corrSel) corrSel.onchange = syncMcqAns;
+
+    card.querySelector(".gen-del-btn").onclick = () => {
+      state.generatedPracticeQuestions.splice(idx, 1);
+      renderGeneratedQuestions();
+      showToast("Generated question removed from draft.", "info");
+    };
+    stack.appendChild(card);
+  });
+
+  document.getElementById("btn-clear-generated").onclick = () => {
     state.generatedPracticeQuestions = [];
+    renderGeneratedQuestions();
+  };
+
+  document.getElementById("btn-add-generated").onclick = async () => {
+    const saveBtn = document.getElementById("btn-add-generated");
+    const selectedIndices = Array.from(stack.querySelectorAll(".gen-include-chk:checked"))
+      .map((el) => Number(el.dataset.generated));
+    if (!selectedIndices.length) {
+      showToast("Select at least one generated question to save.", "error");
+      return;
+    }
+    const itemsToSave = selectedIndices.map((idx) => state.generatedPracticeQuestions[idx]).filter(Boolean);
+    for (let i = 0; i < itemsToSave.length; i++) {
+      const item = itemsToSave[i];
+      if (!String(item.question_text || "").trim()) {
+        showToast(`Question #${selectedIndices[i] + 1} text cannot be empty.`, "error");
+        return;
+      }
+      if (item.question_type === "MCQ" && (item.options || []).filter((o) => String(o).trim()).length < 2) {
+        showToast(`MCQ #${selectedIndices[i] + 1} needs at least 2 options.`, "error");
+        return;
+      }
+    }
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+    let added = 0;
+    const keptUnsaved = [];
+    try {
+      for (let idx = 0; idx < state.generatedPracticeQuestions.length; idx++) {
+        const q = state.generatedPracticeQuestions[idx];
+        if (!selectedIndices.includes(idx)) {
+          keptUnsaved.push(q);
+          continue;
+        }
+        const topicName = String(q.topic_name || state.practiceTopic || chapterTopics[0] || "General Practice").trim();
+        const result = await api("/api/practice/add", {
+          method: "POST",
+          body: JSON.stringify({
+            chapter_number: Number(state.practiceChapterNum),
+            topic_name: topicName,
+            category: q.category || "Theory",
+            question_type: q.question_type,
+            marks: q.marks,
+            question_text: String(q.question_text || "").trim(),
+            options: q.question_type === "MCQ" ? (q.options || []).map((o) => String(o).trim()).filter(Boolean) : [],
+            answer_or_code: String(q.answer_or_code || "").trim(),
+          }),
+        });
+        if (result.ok) {
+          added++;
+        } else {
+          keptUnsaved.push(q);
+        }
+      }
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save Selected Questions";
+    }
+    state.generatedPracticeQuestions = keptUnsaved;
+    renderGeneratedQuestions();
     await loadPracticeView();
-    showToast(`Added ${added} question(s) with their saved solutions.`, "success");
+    if (added > 0) {
+      showToast(`Saved ${added} generated question(s) into Practise Questions.`, "success");
+    } else {
+      showToast("Could not save (duplicate or invalid question).", "error");
+    }
   };
 }
 
@@ -1550,6 +1915,7 @@ async function loadAnnouncementsView() {
       </div>
       <div class="muted">${esc(a.summary || a.source_name || "Official BIEK Update")}</div>
       <div class="btn-row" style="margin-top:10px;">
+        ${a.pdf_url ? `<a class="btn btn-primary" href="${esc(a.pdf_url)}" target="_blank">Open PDF</a>` : ""}
         ${allowLinks && a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank">Open Official Link</a>` : ""}
         ${isAdmin() ? `<button class="btn btn-danger-soft btn-del-ann" type="button">Remove from Student Announcements</button>` : ""}
       </div>
@@ -1591,7 +1957,7 @@ async function loadBiekView() {
     if (ed === "new_only" && eff !== "NEW BOOK") return false;
     if (ed === "unseen" && !it.is_new) return false;
     if (cat !== "All" && it.category !== cat) return false;
-    if (search && !(it.title + " " + it.url).toLowerCase().includes(search)) return false;
+    if (search && !matchesSearchPhrase(`${it.title || ""} ${it.url || ""}`, search)) return false;
     return true;
   });
 
@@ -2071,10 +2437,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const backdrop = document.getElementById("sidebar-backdrop");
   const syncSidebarState = () => {
     const closed = workspace.classList.contains("menu-closed");
-    const isMobile = window.matchMedia("(max-width: 900px)").matches;
+    const drawerMode = window.matchMedia("(max-width: 900px)").matches || isStudentMobileViewActive();
     menuToggle.setAttribute("aria-expanded", String(!closed));
     menuToggle.setAttribute("aria-label", closed ? "Open menu" : "Close menu");
-    if (backdrop) backdrop.classList.toggle("hidden", closed || !isMobile);
+    if (backdrop) backdrop.classList.toggle("hidden", closed || !drawerMode);
+    document.body.classList.toggle("drawer-open", drawerMode && !closed);
   };
   menuToggle.onclick = () => {
     workspace.classList.toggle("menu-closed");
@@ -2086,16 +2453,56 @@ document.addEventListener("DOMContentLoaded", () => {
       syncSidebarState();
     };
   }
-  if (window.matchMedia("(max-width: 900px)").matches) {
+  if (window.matchMedia("(max-width: 900px)").matches || isStudentMobileViewActive()) {
     workspace.classList.add("menu-closed");
   }
   syncSidebarState();
+  window.addEventListener("resize", () => {
+    applyStudentViewMode();
+    syncSidebarState();
+  });
 
   document.getElementById("sidebar-menu").addEventListener("click", (e) => {
-    if (!window.matchMedia("(max-width: 900px)").matches || !e.target.closest("button")) return;
+    if (!(window.matchMedia("(max-width: 900px)").matches || isStudentMobileViewActive()) || !e.target.closest("button")) return;
     workspace.classList.add("menu-closed");
     syncSidebarState();
   });
+
+  // Student Mobile View Mode & Bottom Navigation
+  const btnStudentMode = document.getElementById("btn-student-view-mode");
+  if (btnStudentMode) {
+    btnStudentMode.onclick = () => {
+      setStudentViewModePreference(isStudentMobileViewActive() ? "desktop" : "mobile");
+      syncSidebarState();
+      showToast(isStudentMobileViewActive() ? "Switched to Mobile View." : "Switched to Desktop View.", "info");
+    };
+  }
+  const btnMobileBannerAction = document.getElementById("btn-student-mobile-action");
+  if (btnMobileBannerAction) {
+    btnMobileBannerAction.onclick = () => {
+      setStudentViewModePreference(isStudentMobileViewActive() ? "desktop" : "mobile");
+      state.studentViewModeDismissed = true;
+      applyStudentViewMode();
+      syncSidebarState();
+    };
+  }
+  const btnMobileBannerDismiss = document.getElementById("btn-student-mobile-dismiss");
+  if (btnMobileBannerDismiss) {
+    btnMobileBannerDismiss.onclick = () => {
+      state.studentViewModeDismissed = true;
+      applyStudentViewMode();
+    };
+  }
+  document.querySelectorAll("#mobile-student-nav .mnav-btn[data-mview]").forEach((btn) => {
+    btn.onclick = () => switchView(btn.dataset.mview);
+  });
+  const mnavMenuBtn = document.getElementById("mnav-menu");
+  if (mnavMenuBtn) {
+    mnavMenuBtn.onclick = () => {
+      workspace.classList.toggle("menu-closed");
+      syncSidebarState();
+    };
+  }
 
   const practiceTreeToggle = document.getElementById("btn-practice-tree-toggle");
   const practiceLayout = document.querySelector(".practice-layout");
@@ -2601,11 +3008,22 @@ document.addEventListener("DOMContentLoaded", () => {
   ["prac-cat-filter", "prac-type-filter"].forEach((id) => {
     document.getElementById(id).onchange = loadPracticeQuestions;
   });
-  document.getElementById("prac-search").oninput = loadPracticeQuestions;
+  let practiceSearchTimer = null;
+  document.getElementById("prac-search").oninput = () => {
+    clearTimeout(practiceSearchTimer);
+    practiceSearchTimer = setTimeout(loadPracticeQuestions, 180);
+  };
   document.getElementById("btn-generate-more").onclick = async () => {
-    if (!state.practiceTopic) return;
+    if (state.practiceChapterNum === null) {
+      showToast("Select a Chapter first to generate questions.", "error");
+      return;
+    }
     const type = document.getElementById("prac-type-filter").value;
-    if (type === "all") return;
+    if (type === "all") {
+      showToast("Select MCQ, Short, or Long filter first.", "error");
+      return;
+    }
+    const category = document.getElementById("prac-cat-filter").value;
     const button = document.getElementById("btn-generate-more");
     const btnLabel = button.querySelector("span") || button;
     button.disabled = true;
@@ -2615,7 +3033,8 @@ document.addEventListener("DOMContentLoaded", () => {
         method: "POST",
         body: JSON.stringify({
           chapter_number: Number(state.practiceChapterNum),
-          topic_name: state.practiceTopic,
+          topic_name: state.practiceTopic || "",
+          category,
           question_type: type,
         }),
       });
@@ -2624,11 +3043,15 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       state.generatedPracticeQuestions = result.questions || [];
+      state.generatedAvailableTopics = result.available_topics || [];
       renderGeneratedQuestions();
+      const gp = document.getElementById("generated-questions-panel");
+      if (gp) gp.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      showToast(`Generated ${state.generatedPracticeQuestions.length} question(s). Edit or save below.`, "success");
     } catch (err) {
       showToast(`Could not generate questions: ${err.message || err}`, "error");
     } finally {
-      button.disabled = false;
+      button.disabled = state.practiceChapterNum === null || document.getElementById("prac-type-filter").value === "all";
       btnLabel.textContent = "Generate more questions";
     }
   };
@@ -2848,13 +3271,23 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("Scraper sources saved.", "success");
   };
 
-  // Make a Test (Chapters + Topics -> Model 2027 format)
-  document.getElementById("btn-model-solutions-pdf").onclick = () =>
+  // Model Paper Solutions Chapter Filter & PDF Download
+  const msChapterSel = document.getElementById("model-solutions-chapter-filter");
+  if (msChapterSel) {
+    msChapterSel.onchange = () => {
+      state.modelSolutionsChapter = Number(msChapterSel.value || 0);
+      renderModelSolutionsList();
+    };
+  }
+  document.getElementById("btn-model-solutions-pdf").onclick = () => {
+    const chNum = Number(state.modelSolutionsChapter || 0);
+    const fname = chNum > 0 ? `Model_Paper_Solutions_Ch${chNum}.pdf` : "Model_Paper_Solutions.pdf";
     downloadFileFromPost(
       "/api/export/model-solutions",
-      { format: "pdf" },
-      "Model_Paper_Solutions.pdf",
+      { format: "pdf", chapter_number: chNum },
+      fname,
     );
+  };
 
   document.getElementById("btn-test-all").onclick = () => {
     document.querySelectorAll(".test-ch-master, .test-topic-chk").forEach((el) => (el.checked = true));
@@ -2892,6 +3325,10 @@ document.addEventListener("DOMContentLoaded", () => {
     state.activeTestPaperIndex = 0;
     recordTestTaken();
     renderGeneratedPapers(res.can_view_key);
+    if (isStudentMobileViewActive() || window.matchMedia("(max-width: 960px)").matches) {
+      const previewEl = document.getElementById("generated-papers-nav") || document.querySelector(".test-preview");
+      if (previewEl) previewEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     showToast(`Generated ${state.testPapers.length} paper(s) cleanly.`, "success");
   };
   document.getElementById("btn-test-docx").onclick = () =>

@@ -22,7 +22,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=29" />
+  <link rel="stylesheet" href="/static/style.css?v=30" />
 </head>
 <body>
   <!-- =====================================================================
@@ -366,6 +366,12 @@
           </div>
         </div>
 
+        <!-- Student View Mode Switcher (Mobile vs Desktop, students only) -->
+        <button class="btn btn-sm student-only hidden" id="btn-student-view-mode" type="button" title="Switch between Mobile and Desktop view">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+          <span id="student-view-mode-label">Mobile View</span>
+        </button>
+
         <!-- Dark Mode Toggle -->
         <button class="btn btn-theme-toggle" id="btn-theme-toggle" type="button" aria-label="Toggle dark mode" title="Switch light / dark theme">
           <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -394,6 +400,15 @@
     <div id="global-progress" class="progress-banner hidden">
       <div class="progress-text" id="global-progress-text">Working...</div>
       <div class="progress-track"><div class="progress-fill" id="global-progress-fill"></div></div>
+    </div>
+
+    <!-- Auto-Detected Mobile Banner (Students Only) -->
+    <div id="student-mobile-banner" class="student-mobile-banner student-only hidden" role="status">
+      <span id="student-mobile-banner-text">Mobile device detected — Mobile-friendly student view is active.</span>
+      <div class="btn-row">
+        <button class="btn btn-sm btn-primary" id="btn-student-mobile-action" type="button">Switch View</button>
+        <button class="btn btn-sm" id="btn-student-mobile-dismiss" type="button">OK</button>
+      </div>
     </div>
 
     <div class="workspace">
@@ -752,9 +767,9 @@
                     <input type="checkbox" class="test-source-chk" id="test-src-exercise" value="exercise" checked />
                     <span>Exercises</span>
                   </label>
-                  <label class="toggle-chip" style="flex-direction:row;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+                  <label class="toggle-chip" style="flex-direction:row;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;" title="Includes Exercises, Model Paper &amp; BIEK Practice Questions">
                     <input type="checkbox" class="test-source-chk" id="test-src-practice" value="practice" checked />
-                    <span>Practise</span>
+                    <span>Practise (All Questions)</span>
                   </label>
                   <label class="toggle-chip" style="flex-direction:row;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
                     <input type="checkbox" class="test-source-chk" id="test-src-model" value="model_paper" checked />
@@ -811,7 +826,10 @@
               <h2>Model Paper Solutions</h2>
               <p class="muted">Model-paper MCQs, short answers, and detailed 10-mark solutions.</p>
             </div>
-            <div class="hero-actions">
+            <div class="hero-actions model-sol-controls">
+              <select id="model-solutions-chapter-filter" aria-label="Select Chapter for Model Paper Solutions">
+                <option value="0">All Chapters (Model Paper)</option>
+              </select>
               <button class="btn btn-primary" id="btn-model-solutions-pdf" type="button">Download Solutions PDF</button>
             </div>
           </div>
@@ -1040,6 +1058,34 @@
       </main>
     </div>
     <footer class="app-footer">Made by <strong>Sir Arham</strong> <span>(Sir Wajid Group Coaching)</span></footer>
+
+    <!-- Mobile Quick Bottom Navigation (Students Only in Mobile View) -->
+    <nav id="mobile-student-nav" class="mobile-student-nav student-only hidden" aria-label="Student mobile navigation">
+      <button type="button" class="mnav-btn" data-mview="dashboard">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mview="announcements" id="mnav-announcements">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span>Notices</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mview="practice" id="mnav-practice">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span>Practise</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mview="test" id="mnav-test">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>Test</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mview="model-solutions" id="mnav-model-solutions">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        <span>Model Key</span>
+      </button>
+      <button type="button" class="mnav-btn" id="mnav-menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        <span>Menu</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Toast Notification Stack -->
@@ -1189,6 +1235,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=29"></script>
+  <script src="/static/app.js?v=30"></script>
 </body>
 </html>

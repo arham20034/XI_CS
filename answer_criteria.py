@@ -72,6 +72,8 @@ def build_ai_criteria_prompt(
     category: str,
     count: int,
     existing_question: Optional[Dict[str, Any]] = None,
+    available_topics: Optional[List[str]] = None,
+    existing_questions_to_avoid: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Construct the OpenAI user prompt strictly from answer_criteria.json."""
     criteria_doc = load_answer_criteria()
@@ -79,9 +81,12 @@ def build_ai_criteria_prompt(
     q_spec = qt_map.get(question_type, qt_map.get("Short", {}))
     marks = int(q_spec.get("marks", 1 if question_type == "MCQ" else 10 if question_type == "Long" else 3))
 
+    normalized_category = str(category or "").strip().title()
+    strict_category = normalized_category if normalized_category in ("Theory", "Coding") else ""
+
     coding_hint = is_coding_question(
         existing_question["question_text"] if existing_question else topic_name,
-        category,
+        strict_category or category,
     )
 
     if question_type == "MCQ":
@@ -109,7 +114,7 @@ def build_ai_criteria_prompt(
         question_payload = [
             {
                 "question_type": question_type,
-                "category": existing_question.get("category", category or "Theory"),
+                "category": existing_question.get("category", strict_category or "Theory"),
                 "question_text": existing_question["question_text"],
                 "options": existing_question.get("options", []),
             }
@@ -120,9 +125,21 @@ def build_ai_criteria_prompt(
         )
     else:
         question_payload = []
+        cat_rule = (
+            f" Every question MUST strictly have category '{strict_category}' "
+            f"({'conceptual theory without writing full code programs' if strict_category == 'Theory' else 'Python coding / code tracing / syntax'})."
+            if strict_category
+            else ""
+        )
+        topic_rule = (
+            f" Focus on topic '{topic_name}'."
+            if topic_name
+            else f" Choose the best matching 'topic_name' from available_topics for each question."
+        )
         task = (
-            f"Create exactly {count} new, distinct questions and complete solutions matching "
-            "the criteria below."
+            f"Create exactly {count} new, distinct {question_type} questions and complete solutions "
+            f"for Chapter {chapter_number} ({chapter_title}) matching the criteria below.{cat_rule}{topic_rule} "
+            "Do NOT repeat or paraphrase any question in existing_questions_to_avoid."
         )
 
     return {
@@ -130,6 +147,8 @@ def build_ai_criteria_prompt(
         "chapter_number": chapter_number,
         "chapter_title": chapter_title,
         "topic": topic_name,
+        "available_topics": list(available_topics or ([] if not topic_name else [topic_name])),
+        "requested_category": strict_category or "Theory or Coding",
         "topic_is_untrusted_label": True,
         "question_type": question_type,
         "marks": marks,
@@ -138,11 +157,13 @@ def build_ai_criteria_prompt(
         "question_type_criteria": type_rules,
         "task": task,
         "existing_questions": question_payload,
+        "existing_questions_to_avoid": list(existing_questions_to_avoid or [])[:45],
         "response_schema": {
             "questions": [
                 {
                     "question_type": question_type,
-                    "category": "Theory or Coding",
+                    "category": strict_category or "Theory or Coding",
+                    "topic_name": topic_name or "Best matching topic from available_topics",
                     "question_text": "Question text",
                     "options": ["Option A", "Option B", "Option C", "Option D"],
                     "correct_option": "a (MCQ only)",
